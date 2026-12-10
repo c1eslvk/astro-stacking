@@ -9,6 +9,11 @@ This Python project supports a master's thesis on how frame-selection methods an
 - Use type hints and clear, descriptive names. Keep the implementation modular, extensible, and independently testable.
 - Consult the thesis author before making significant architectural or research methodology decisions.
 
+## Project documentation
+
+- Before making significant architectural or methodological decisions, consult the relevant files indexed in [README.md](README.md), especially the requirements, research methodology, experiment protocol, pilot plan, decision log, and open questions.
+- After consulting the thesis author, record significant decisions and their rationale in [the decision log](docs/DECISION_LOG.md) and update the affected requirements or research documents. Keep confirmed decisions, candidates, and unresolved questions distinguishable.
+
 ## Scientific integrity and reproducibility
 
 - Prioritize mathematical and scientific correctness. Document the algorithms and formulas used, including their assumptions, variables, and units where applicable.

@@ -4,6 +4,21 @@ Master’s thesis topic
 
 > Analiza wpływu metod i parametrów selekcji klatek na jakość obrazów astronomicznych uzyskiwanych metodą stackowania
 
+## Project documentation
+
+| Document | Contents |
+| --- | --- |
+| [Project overview](docs/PROJECT_OVERVIEW.md) | Thesis objectives, scope, limitations, and deliverables |
+| [Requirements](docs/REQUIREMENTS.md) | Application behavior, validation, interfaces, exports, and performance |
+| [Research methodology](docs/RESEARCH_METHODOLOGY.md) | Hypotheses, design, measurement, and analysis |
+| [Experiment protocol](docs/EXPERIMENT_PROTOCOL.md) | Acquisition, processing, registry, ROI, and reproducibility |
+| [Pilot study](docs/PILOT_STUDY.md) | Pilot dataset, metric validation, benchmarks, and approval criteria |
+| [Decision log](docs/DECISION_LOG.md) | Agreed and provisional decisions with rationale |
+| [Thesis outline](docs/THESIS_OUTLINE.md) | Proposed chapters and remaining work |
+| [References](docs/REFERENCES.md) | Verified sources and references requiring further verification |
+| [Glossary](docs/GLOSSARY.md) | Astronomy, measurement, statistics, and software terms |
+| [Open questions](docs/OPEN_QUESTIONS.md) | Pending approvals, missing information, and dependencies |
+
 ## Development setup
 
 Install Python 3.12, Git, and uv. From the project root, run:
