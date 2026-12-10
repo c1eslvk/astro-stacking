@@ -1,0 +1,42 @@
+# Virtual environments and Python caches
+.venv/
+.venv-*/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.cache/
+.coverage
+htmlcov/
+
+# Editor and IDE state
+.idea/
+.vscode/
+.vs/
+*.code-workspace
+*.swp
+*.swo
+
+# Local research data and generated experiment outputs
+/data/raw/
+/raw_data/
+/results/
+/outputs/
+/experiment_results/
+
+# Astronomical image formats and large image containers
+*.[fF][iI][tT]
+*.[fF][iI][tT].[gG][zZ]
+*.[fF][iI][tT][sS]
+*.[fF][iI][tT][sS].[gG][zZ]
+*.[fF][iI][tT][sS].[fF][zZ]
+*.[fF][tT][sS]
+*.[fF][tT][sS].[gG][zZ]
+*.[fF][zZ]
+*.[xX][iI][sS][fF]
+*.[sS][eE][rR]
+*.[tT][iI][fF]
+*.[tT][iI][fF][fF]
