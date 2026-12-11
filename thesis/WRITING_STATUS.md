@@ -16,9 +16,9 @@ The author approved the chapter structure. Chapters 1–5 contain initial Englis
 | [4.2 Regions, metrics and pilot validation](04-research-methodology/4-2-regions-metrics-and-pilot-validation.md) | Drafted · requires author review and pilot validation | Confirm processing and ROI rules, metric parameters, units, invalid cases and any inclusion of 5% in the main study (O03–O06). |
 | [4.3 Descriptive and Pareto analysis](04-research-methodology/4-3-descriptive-and-pareto-analysis.md) | Drafted · requires author review | Approve dispersion, near-zero handling, agreement and cross-session recurrence presentation (O07). Any formal inference requires supervisor consultation (O08). |
 | [5.1 Requirements and component boundaries](05-application-design/5-1-requirements-and-component-boundaries.md) | Drafted · requires author review | Review the approved component and interface boundaries. Implementation and equivalence evidence belong to Chapter 6. |
-| [5.2 Data contracts and reproducibility](05-application-design/5-2-data-contracts-and-reproducibility.md) | Drafted · requires author review | Review the data contract and provenance requirements. Exact schema fields, identifiers, reason codes and export filenames await implementation (O09). |
-| [6.1 Implemented workflow and interfaces](06-implementation-and-verification/6-1-implemented-workflow-and-interfaces.md) | Baseline documented · M01 evidence queued | Extend the scaffold account at `4e0fa33` with M01 package and domain evidence after author review. Add workflow and interface evidence as later milestones deliver it. |
-| [6.2 Verification and performance](06-implementation-and-verification/6-2-verification-and-performance.md) | Baseline documented · M01 evidence queued | The scaffold collected zero tests at revision `4e0fa33`. The update queue now links the M01 domain tests and core-wheel import. Pilot benchmarks remain pending (O10). |
+| [5.2 Data contracts and reproducibility](05-application-design/5-2-data-contracts-and-reproducibility.md) | Drafted · requires author review | Check the version-1 registry contract against M02. Verification identity and export schemas remain open (O09). |
+| [6.1 Implemented workflow and interfaces](06-implementation-and-verification/6-1-implemented-workflow-and-interfaces.md) | Baseline documented · M01–M02 evidence queued | Extend the scaffold account with the installed domain and registry reader after author review. |
+| [6.2 Verification and performance](06-implementation-and-verification/6-2-verification-and-performance.md) | Baseline documented · M01–M02 evidence queued | The queue links the package and registry checks, including the independent installed-wheel example. Pilot benchmarks remain pending (O10). |
 | [7.1 Dataset coverage and paired responses](07-experimental-results/7-1-dataset-coverage-and-paired-responses.md) | Requires experimental results | Frozen protocol, main registry, saved regions and main run exports. Retain background/color availability and separate auxiliary incomplete sets. |
 | [7.2 Repeatability and trade-offs](07-experimental-results/7-2-repeatability-and-trade-offs.md) | Requires experimental results | Approved agreement rule, complete main-study sharpness/noise pairs, eligible numerator and denominator for each session. Include all sessions individually. |
 | [8.1 Interpretation against prior work](08-discussion/8-1-interpretation-against-prior-work.md) | Requires experimental results | Chapters 2 and 7, including null or inconsistent patterns. Check paper-level locators before attributing differences. |
@@ -26,6 +26,8 @@ The author approved the chapter structure. Chapters 1–5 contain initial Englis
 | [9.1 Answers and future work](09-conclusions-and-future-work/9-1-answers-and-future-work.md) | Requires experimental results | Verified chapters 6–8, approved title and author review. Future work can discuss other methods outside the present experiment. |
 
 ## Review and AI assistance record
+
+11 December 2026 — M02. Codex updated UPDATE_QUEUE.md and this status record for §§5.2 and 6.1–6.2 with the version-1 registry contract and synthetic inspection tests. Subsection revisions await author review.
 
 11 December 2026 — M01. Codex updated UPDATE_QUEUE.md and WRITING_STATUS.md with package and test evidence for §§5.2 and 6.1–6.2. Author review is pending.
 

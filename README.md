@@ -39,6 +39,22 @@ uv run ruff format --check .
 uv run pytest
 ```
 
-Run `uv run ruff format .` to apply formatting. The repository-level tests cover the [domain records](docs/DATA_FORMATS.md#metrics-findings-and-eligibility) and installed package import. See [project status](PROJECT_STATUS.md) for verified milestones.
+Run `uv run ruff format .` to apply formatting. The repository-level tests cover the domain records, installed package import and [version-1 registry](docs/DATA_FORMATS.md#implemented-version-1). To inspect a registry from Python:
+
+```python
+from pathlib import Path
+from astronomical_frame_selection.storage.registry import (
+    inspect_recording,
+    read_registry,
+    resolve_scope,
+)
+
+registry = read_registry(Path("study.json"))
+for recording in resolve_scope(registry, all_recordings=True):
+    for finding in inspect_recording(registry, recording):
+        print(recording.id, finding.reason, [s.source_path for s in finding.sources])
+```
+
+See [project status](PROJECT_STATUS.md) for verified milestones.
 
 Keep raw research files in an ignored location such as `data/raw/` and generated experiment results in `results/`. Use these locations for large images in formats such as PNG that Git does not ignore by extension.

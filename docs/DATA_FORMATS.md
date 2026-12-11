@@ -1,10 +1,10 @@
 # Data formats and contracts
 
-The semantics below are **confirmed** unless marked otherwise. Example field names, nesting details below the agreed hierarchy, enum spellings, and artifact filenames other than `run.json` and `run.log` are **illustrative**. Settle the precise schemas during the relevant [implementation milestones](IMPLEMENTATION_PLAN.md). See the [experiment protocol](EXPERIMENT_PROTOCOL.md) for required research metadata.
+The semantics below are **confirmed** unless marked otherwise. The version-1 registry fields below are implemented. ROI contents and later run and export schemas remain illustrative where the relevant [implementation milestone](IMPLEMENTATION_PLAN.md) is pending. See the [experiment protocol](EXPERIMENT_PROTOCOL.md) for required research metadata.
 
 ## Experiment registry
 
-Use one manually maintained UTF-8 JSON registry with a format version, study settings, and an object → observing session → recording → actual stack hierarchy. Record dataset role explicitly. Preserve relationships and stable identifiers in results. If a recording selector matches multiple records, diagnose ambiguity before analysis. Exact ID syntax and uniqueness scope beyond validation of relationships remain implementation decisions.
+Use one manually maintained UTF-8 JSON registry with a format version, study settings, and an object → observing session → recording → actual stack hierarchy. Record dataset role explicitly. Preserve relationships and stable identifiers in results.
 
 | Level | Required semantics |
 | --- | --- |
@@ -15,7 +15,48 @@ Use one manually maintained UTF-8 JSON registry with a format version, study set
 
 Expected variants are independent of actual entries. A missing 25% file must remain detectable even when the actual list has no 25% entry. Preserve list entries until structural checks and percentage uniqueness checks finish. Two actual stacks at the same percentage are a conflict whose findings identify both sources. Reject duplicate field names in JSON objects separately. Keep missing metadata explicit, with a reason where useful, and preserve notes and deviations as fields. Use the actual frame count if available. A nominal percentage alone cannot establish it.
 
-Resolve relative dataset paths against the registry directory independently of process working directory. Retain the logical IDs and original paths for portability. Support for absolute paths, exact path normalization rules, format-version behavior, and the full missing-value representation remain implementation decisions.
+### Implemented version 1
+
+This synthetic registry illustrates one entry in an incomplete pilot recording. The input file specifies the expected percentages independently of the registered stacks.
+
+```json
+{
+  "format_version": 1,
+  "study_settings": {"expected_percentages": {"pilot": [5, 10, 25, 50, 75, 100]}},
+  "objects": [{
+    "object_id": "moon",
+    "sessions": [{
+      "session_id": "session-a",
+      "recordings": [{
+        "recording_id": "capture-1",
+        "dataset_role": "pilot",
+        "metadata": {"iso": null, "missing_reasons": {"iso": "Capture log unavailable"}},
+        "stacks": [{
+          "stack_id": "reference",
+          "retained_percent": 100,
+          "path": "stacks/reference.tif",
+          "selected_frame_count": null,
+          "missing_reason": "Stacking log unavailable"
+        }]
+      }]
+    }]
+  }]
+}
+```
+
+The reader accepts integer version 1 and rejects malformed UTF-8 or JSON, duplicate keys at any depth, non-finite numbers, unknown structural fields and unsupported versions. All hierarchy arrays are required and may be empty. Each role used (`pilot` or `main`) needs a configured list of distinct numbers in (0, 100] including 100. Configure the approved pilot list explicitly. Supply a main list only when applicable.
+
+IDs are nonblank, case-sensitive strings scoped to their parent. Duplicate object, session or recording IDs among siblings are structural errors. Repeated stack IDs and percentages produce inspectable conflicts. Scope is either all recordings in registry order or one recording by unambiguous local ID or full `RecordingId`. An ambiguous local selector reports the matching identities.
+
+The reader compares expected and actual nominal percentages using the exact values of their JSON numeric tokens. For example, `1e2` and `100` identify the same reference. A value of `99.999999999999999` identifies a separate variant and `100.000000000000001` exceeds the upper bound.
+
+An actual stack requires its ID, percentage and file path. The reader keeps the original path and anchors relative paths to the registry directory. Native absolute paths are accepted. Partially rooted paths such as drive-relative Windows paths are rejected. The same `resolve_path(registry.path, source)` helper is available for metadata values that represent dataset paths. The actual count is a nonnegative integer or null. Omitting it produces the same unavailable value as null. An optional nonblank `missing_reason` explains an unavailable count.
+
+Each hierarchy entry accepts a `metadata` object for notes, settings, deviations, validation or exclusion reports and log references. Recording metadata recognizes `source_mov`, `capture_time`, `equipment`, `optics`, `iso`, `exposure_seconds`, `fps`, `original_frame_count`, `pipp_output`, `pipp_input_count`, `pipp_output_count`, `pipp_version`, `pipp_settings`, `autostakkert_version`, `autostakkert_settings`, `eligible_frame_pool` and `deviations`. Absent entries in this list become null. Optional `metadata.missing_reasons` maps missing field names to nonblank explanations. Additional metadata and study settings retain their supplied JSON values. The reader preserves the optional recording-level `roi` object for later geometry and verification checks.
+
+`read_registry(path)` reports structural errors with the filename. `inspect_recording(registry, recording)` checks registered entries and file presence. Findings identify the recording, applicable percentage, reason and affected source entries. Codes include `missing_variant` for an absent entry, `missing_file` for an entry without a regular file, `file_access_error` for a failed filesystem inspection, `unexpected_variant`, `duplicate_variant` and `duplicate_stack_id`. File presence alone establishes neither TIFF validity nor scientific eligibility.
+
+Recording fields `original_frame_count`, `pipp_input_count`, `pipp_output_count` and `eligible_frame_pool` follow the same nonnegative integer or null rule as the stack's selected count. Within a recording, `shared_source` identifies different nominal percentages assigned to the same source. The finding preserves all implicated entries in registry order. Inspection uses filesystem identity when available, including for hard links, and otherwise compares normalized absolute paths.
 
 ## TIFF and ROI
 

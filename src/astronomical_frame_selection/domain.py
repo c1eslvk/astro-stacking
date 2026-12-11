@@ -1,8 +1,10 @@
 """In-memory records shared by stack measurement and comparative analysis."""
 
 from dataclasses import dataclass
+from decimal import Decimal
 from enum import StrEnum
 from math import isfinite
+from pathlib import Path
 
 
 def _require_text(value: str, field: str) -> None:
@@ -134,3 +136,60 @@ class Eligibility:
     @property
     def eligible(self) -> bool:
         return not self.exclusions
+
+
+class DatasetRole(StrEnum):
+    PILOT = "pilot"
+    MAIN = "main"
+
+
+@dataclass(frozen=True)
+class RegistryStack:
+    id: StackId
+    retained_percent: int | Decimal
+    source_path: str
+    path: Path
+    selected_frame_count: int | None
+    missing_reason: str | None
+    metadata: dict[str, object]
+
+
+@dataclass(frozen=True)
+class RegistryRecording:
+    id: RecordingId
+    role: DatasetRole
+    stacks: tuple[RegistryStack, ...]
+    metadata: dict[str, object]
+    roi: dict[str, object] | None
+
+
+@dataclass(frozen=True)
+class RegistrySession:
+    session_id: str
+    recordings: tuple[RegistryRecording, ...]
+    metadata: dict[str, object]
+
+
+@dataclass(frozen=True)
+class RegistryObject:
+    object_id: str
+    sessions: tuple[RegistrySession, ...]
+    metadata: dict[str, object]
+
+
+@dataclass(frozen=True)
+class Registry:
+    path: Path
+    expected_percentages: dict[DatasetRole, tuple[int | Decimal, ...]]
+    objects: tuple[RegistryObject, ...]
+    study_metadata: dict[str, object]
+
+
+@dataclass(frozen=True)
+class VariantFinding:
+    """Keep actual entries in source order, including all sides of a conflict."""
+
+    recording: RecordingId
+    retained_percent: int | Decimal | None
+    reason: Reason
+    sources: tuple[RegistryStack, ...]
