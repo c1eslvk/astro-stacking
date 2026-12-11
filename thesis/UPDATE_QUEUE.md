@@ -1,0 +1,17 @@
+# Thesis update queue
+
+Maintain this queue as the implementation, pilot and main study produce evidence. Record the source revision, configuration, dataset or run behind each completed update. The [writing status](WRITING_STATUS.md) tracks subsection readiness. This queue tracks what will trigger the next revision.
+
+| Area | Trigger | Evidence and writing task |
+|---|---|---|
+| Title and introduction (§§1.1–1.2) | Author and supervisor confirm the title, then implementation and main analysis are complete | Resolve O01. The working title refers to methods and parameters, while the agreed experiment varies one retained percentage under one method. Confirm the final wording and revise intended contributions against delivered work. |
+| Theory and related work (Chapter 2) | Targeted literature need during author review or interpretation | Check directly comparable visible-light Moon and Saturn work if it bears on an actual comparison. Revisit source locators before adding quantitative claims. Broader novelty remains unverified. Consult the [source verification queue](sources/UNVERIFIED_REFERENCES.md). |
+| Acquisition and tool settings (Chapter 3) | Recording inventory and pilot processing logs are available | Confirm actual hardware, tracking, adapter, effective sampling, exposure, mode and lunar framing. Record installed PIPP and AutoStakkert! releases, settings, counts and TIFF encoding (O02–O03). |
+| Methodology (Chapter 4) | Pilot evidence and author approval | Record final percentages, region rules, metrics, parameters, units, invalid cases, dispersion and agreement conventions, near-zero handling and cross-session recurrence presentation (O04–O07). Any formal inference requires supervisor consultation (O08). |
+| Design traceability (Chapter 5) | Implementation fixes schema and export details or an approved design change occurs | Update the account against resolved identifiers, fields, reason codes and output names (O09). Preserve the distinction between the approved design and the actual implementation. |
+| Implementation and verification (Chapter 6) | Identifiable increments, tests, pilot benchmark and release checks | Replace evidence placeholders as milestones deliver source and run records. Retain tests, expected values, outcomes, interface equivalence, benchmark scope and measured resource use. Approval of performance targets awaits evidence (O10). |
+| Experimental results (Chapter 7) | Frozen main-study configuration and verified analysis exports | Report dataset coverage, availability, pairwise changes, exclusions, session summaries, eligibility counts and Pareto recurrence. Generate the planned figures and tables from the saved evidence. |
+| Discussion and conclusions (Chapters 8–9) | Verified results and author review | Interpret H1–H3, compare relevant prior studies, assess observed limitations and delimit practical implications. Finalize conclusions and future work from measured outcomes. |
+| Final manuscript and back matter | Author selects citation style and institutional requirements | Review the bibliography and evidence locators, decide whether to include a reproducibility appendix, and finalize disclosure and formatting for the Polish Word manuscript. |
+
+The first implementation milestone awaits authorization to start. Literature and manuscript follow-up can proceed when a question affects a concrete design choice, a verification requirement or the interpretation of results. See [project status](../PROJECT_STATUS.md).

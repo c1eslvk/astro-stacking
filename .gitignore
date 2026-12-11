@@ -27,7 +27,24 @@ htmlcov/
 /outputs/
 /experiment_results/
 
+# Private thesis material and local publication copies
+/thesis/source_materials/
+*.[dD][oO][cC][xX]
+*.[dD][oO][cC]
+*.[pP][dD][fF]
+~$*
+
+# Local environment settings and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
 # Astronomical image formats and large image containers
+*.[mM][oO][vV]
+*.[aA][vV][iI]
+*.[mM][pP]4
 *.[fF][iI][tT]
 *.[fF][iI][tT].[gG][zZ]
 *.[fF][iI][tT][sS]
