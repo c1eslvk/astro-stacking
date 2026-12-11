@@ -13,6 +13,10 @@ Master’s thesis topic
 | [Research methodology](docs/RESEARCH_METHODOLOGY.md) | Hypotheses, design, measurement, and analysis |
 | [Experiment protocol](docs/EXPERIMENT_PROTOCOL.md) | Acquisition, processing, registry, ROI, and reproducibility |
 | [Pilot study](docs/PILOT_STUDY.md) | Pilot dataset, metric validation, benchmarks, and approval criteria |
+| [Architecture](docs/ARCHITECTURE.md) | Approved software design, component boundaries, data flow, and operational behavior |
+| [Data formats](docs/DATA_FORMATS.md) | Registry, TIFF, ROI, structured outcomes, provenance, and export contracts |
+| [Testing strategy](docs/TESTING_STRATEGY.md) | Scientific tests, workflow and interface verification, and separate pilot benchmarks |
+| [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | Engine-first milestones, acceptance criteria, and research activities |
 | [Decision log](docs/DECISION_LOG.md) | Agreed and provisional decisions with rationale |
 | [Thesis outline](docs/THESIS_OUTLINE.md) | Proposed chapters and remaining work |
 | [References](docs/REFERENCES.md) | Verified sources and references requiring further verification |
