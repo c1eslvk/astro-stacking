@@ -5,7 +5,7 @@ Updated 11 December 2026.
 | Area | Status |
 |---|---|
 | Thesis synchronization | Initial English drafts cover Chapters 1–5. Chapter 6 documents the repository and test-discovery baseline. Chapters 7–9 await experimental evidence. |
-| Application | M01 was committed at `b109850`. M02 adds registry input and inspection in the working tree based on that revision. M03 awaits separate approval. |
+| Application | M01 and M02 were committed at `b109850` and `5e773e5`. M03 adds TIFF decoding and recording-level ROI checks in the working tree based on M02. M04 awaits separate approval. |
 | Pilot and main study | Both remain pending. The pilot will inform final processing settings, metric choices, region rules and repeatability conventions before main analysis. |
 | Title | The approved experiment varies one retained frame percentage under one fixed selection method. The working title still refers to multiple methods and parameters. Final wording remains with the author and supervisor (O01). |
 
@@ -21,8 +21,16 @@ Updated 11 December 2026.
 
 ## M02 · Registry input and inspection
 
-**Implemented and verified, pending author review.** The [reader](src/astronomical_frame_selection/storage/registry.py) loads the [version-1 registry](docs/DATA_FORMATS.md#implemented-version-1), preserves recording hierarchy and missing metadata, and resolves paths and selectors. Inspection compares actual entries against role-specific expectations, checks file presence and retains every conflicting source. Structurally invalid input produces diagnostics. An incomplete recording can be inspected alongside a complete one.
+**Complete, committed and pushed** at `5e773e5`. The [reader](src/astronomical_frame_selection/storage/registry.py) loads the [version-1 registry](docs/DATA_FORMATS.md#implemented-version-1), preserves recording hierarchy and missing metadata, and resolves paths and selectors. Inspection compares actual entries against role-specific expectations, checks file presence and retains every conflicting source. Structurally invalid input produces diagnostics. An incomplete recording can be inspected alongside a complete one.
 
 **Verification, 11 December 2026.** All 89 tests passed on Windows with CPython 3.12.0, including 68 [registry cases](tests/test_registry.py), with zero skips. Regression tests reproduced all three M02 review findings before correction. Inspection now retains conflicting entries for identical paths, relative aliases and hard links. The four recording frame counts accept nonnegative integers and null. Exact decimal percentage checks preserve values immediately below 100 as separate variants and reject values above 100. Locked sync, lockfile consistency, Ruff lint and repository formatting passed. A fresh core installation of the wheel built from the source distribution read the documented JSON example outside the checkout. It reported five absent pilot variants and the missing reference file at its registered path. Tested wheel SHA-256 `8d3022ced17229f4d58713a856688e063edead2ddd90008fece67bda30e68b07`. Inputs were synthetic. TIFF profile, pixel and ROI checks belong to M03.
 
-**Next action.** M02 is ready for author approval to commit.
+## M03 · TIFF decoding and ROI checks
+
+**Implemented and verified, pending author review.** The [TIFF reader](src/astronomical_frame_selection/storage/tiff.py) inspects headers and decodes exact read-only RGB16 pixels on demand. [Recording inspection](src/astronomical_frame_selection/storage/inspection.py) checks dimensions and saved rectangle bounds, retains stack-specific findings, and verifies that the recorded manual review matches the ROI and reviewed TIFFs. The [data contract](docs/DATA_FORMATS.md#tiff-and-roi) describes the scope digest and recording fields.
+
+**Verification, 11 December 2026.** All 145 tests passed on Windows with CPython 3.12.0, including 56 [M03 cases](tests/test_tiff_roi.py), with zero skips. Eleven regression cases reproduced the three review findings before correction. The updated suite checks metadata overlap in classic TIFF and BigTIFF, linked metadata directories, valid pixels preceding a directory, multiple logical images in one directory and dangling next-directory pointers. An incomplete recording requires an available named ROI basis before a review digest can be issued. Re-anchoring to an available alternate stack permits renewed review. The suite also covers exact non-square RGB16 samples, separate and contiguous channels, strips and tiles, byte order, geometry, rectangle membership and invalidation after file or ROI changes.
+
+Locked sync, lockfile consistency, Ruff lint and formatting passed. A fresh core installation with NumPy 2.5.5 and tifffile 2026.11.26 imported the wheel outside the checkout, decoded all samples of a 5 × 2 RGB16 fixture exactly, and rejected the same file after its pixel offset was redirected into its header. Tested wheel SHA-256 `c4ab9967f720c5169b633dfdb49674a9f2d1277673cc85487409dec0e9e71f6c`. Representative observational exports, scientific ROI suitability and the cost of hashing await pilot evidence.
+
+**Next action.** M03 is ready for author approval to commit.

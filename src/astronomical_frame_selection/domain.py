@@ -193,3 +193,54 @@ class VariantFinding:
     retained_percent: int | Decimal | None
     reason: Reason
     sources: tuple[RegistryStack, ...]
+
+
+@dataclass(frozen=True)
+class ImageSize:
+    width: int
+    height: int
+
+    def __post_init__(self) -> None:
+        if any(type(n) is not int or n <= 0 for n in (self.width, self.height)):
+            raise ValueError("image width and height must be positive integers")
+
+
+class RegionPurpose(StrEnum):
+    DETAIL = "detail"
+    ON_OBJECT_NOISE = "on_object_noise"
+    BACKGROUND_NOISE = "background_noise"
+
+
+@dataclass(frozen=True)
+class Region:
+    region_id: str
+    purpose: RegionPurpose
+    x: int
+    y: int
+    width: int
+    height: int
+
+    def __post_init__(self) -> None:
+        _require_text(self.region_id, "region_id")
+        if not isinstance(self.purpose, RegionPurpose):
+            raise ValueError("unknown region purpose")
+        if any(type(n) is not int for n in (self.x, self.y, self.width, self.height)):
+            raise ValueError(
+                "ROI rectangle coordinates and dimensions must be integers"
+            )
+        if min(self.x, self.y) < 0 or min(self.width, self.height) <= 0:
+            raise ValueError("ROI needs a nonnegative origin and positive dimensions")
+
+    def slices(self, size: ImageSize) -> tuple[slice, slice]:
+        """Return half-open row and column slices checked against the source raster."""
+        right, bottom = self.x + self.width, self.y + self.height
+        if right > size.width or bottom > size.height:
+            raise ValueError(f"region {self.region_id!r} extends outside {size}")
+        return slice(self.y, bottom), slice(self.x, right)
+
+
+@dataclass(frozen=True)
+class RoiSelection:
+    basis_stack_id: str
+    size: ImageSize
+    regions: tuple[Region, ...]

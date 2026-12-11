@@ -57,4 +57,6 @@ for recording in resolve_scope(registry, all_recordings=True):
 
 See [project status](PROJECT_STATUS.md) for verified milestones.
 
+For TIFF geometry and stored ROI verification, call `inspect_recording_inputs(registry, recording)` from `astronomical_frame_selection.storage.inspection`. To load one stack, call `decode_tiff(stack.path)` from `astronomical_frame_selection.storage.tiff`. It returns a read-only unsigned 16-bit NumPy array indexed by row, column and RGB channel. See the [TIFF and ROI contract](docs/DATA_FORMATS.md#tiff-and-roi) for the manual review fields and error codes.
+
 Keep raw research files in an ignored location such as `data/raw/` and generated experiment results in `results/`. Use these locations for large images in formats such as PNG that Git does not ignore by extension.
