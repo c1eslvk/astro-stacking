@@ -103,6 +103,16 @@ Illustrative recording fragment with a deliberately absent reference and an unve
 
 ## Metrics, findings, and eligibility
 
+### Measuring an individual stack (M04)
+
+In [analysis/metrics.py](../src/astronomical_frame_selection/analysis/metrics.py), a `MetricDefinition` associates an implementation ID with its scientific outcome, unit, region purpose (or whole-stack input), function, named scalar defaults and parameter validator. `MetricCatalog.resolve` takes a mapping from selected IDs to overrides. It resolves every selection before execution and returns the definitions with read-only effective parameters. A validator raises `ValueError` on invalid settings. Keep the resolved selection with its measurements for configuration traceability.
+
+`measure_stack(stack, pixels, regions, metrics)` accepts decoded RGB16 samples, the applicable source-coordinate regions and that resolved selection. Each call to a metric receives a read-only float64 copy of the exact half-open rectangle or full raster, the original region (or `None`) and the effective parameters. Conversion preserves every uint16 sample exactly before arithmetic. Channels retain RGB order. Region inputs have no neighboring pixels outside the rectangle. Each matching ROI produces a separate measurement with its ID. A whole-stack function runs once.
+
+A function can return a numeric scalar or a structured `Reason` for a known failure. Missing regions, invalid bounds and non-finite outcomes carry reasons. Unexpected exceptions propagate. The catalog is populated by the caller. M04 exercises this interface with test functions. Scientific implementations, working intensity definitions, filter conventions and aggregation rules await pilot decisions.
+
+Pass the immutable `ResolvedSelection` returned by `MetricCatalog.resolve` directly to `measure_stack`. A hand-assembled sequence raises `ConfigurationError` before the first metric call. Resolve a new selection to change parameters or combine implementations.
+
 | Record | Confirmed content and meaning |
 | --- | --- |
 | Resolved metric configuration | Stable implementation ID, scientific outcome, and effective parameters including defaults. Identify any region aggregation rule and the specific implementations selected for Pareto. |

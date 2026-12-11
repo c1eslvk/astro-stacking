@@ -27,6 +27,8 @@ The author approved the chapter structure. Chapters 1–5 contain initial Englis
 
 ## Review and AI assistance record
 
+11 December 2026 — M04. Codex updated the thesis queue and writing status with individual-stack execution evidence for §§5.2 and 6.1–6.2. Subsection revisions await author review.
+
 11 December 2026 — M03. Codex updated UPDATE_QUEUE.md and this status record for §§5.2 and 6.1–6.2 with synthetic TIFF and ROI verification evidence. Subsection revisions await author review.
 
 11 December 2026 — M02. Codex updated UPDATE_QUEUE.md and this status record for §§5.2 and 6.1–6.2 with the version-1 registry contract and synthetic inspection tests. Subsection revisions await author review.

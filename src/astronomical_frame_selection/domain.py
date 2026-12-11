@@ -66,7 +66,7 @@ class Measurement:
     """One finite absolute value, or the reason it is unavailable."""
 
     stack: StackId
-    retained_percent: float
+    retained_percent: int | float | Decimal
     metric_id: str
     unit: str
     outcome: int | float | Reason

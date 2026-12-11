@@ -5,7 +5,7 @@ Updated 11 December 2026.
 | Area | Status |
 |---|---|
 | Thesis synchronization | Initial English drafts cover Chapters 1–5. Chapter 6 documents the repository and test-discovery baseline. Chapters 7–9 await experimental evidence. |
-| Application | M01 and M02 were committed at `b109850` and `5e773e5`. M03 adds TIFF decoding and recording-level ROI checks in the working tree based on M02. M04 awaits separate approval. |
+| Application | M01–M03 are committed. M04 implements individual-stack metric execution in the working tree based on M03 (`2a948e0`). M05 awaits separate approval. |
 | Pilot and main study | Both remain pending. The pilot will inform final processing settings, metric choices, region rules and repeatability conventions before main analysis. |
 | Title | The approved experiment varies one retained frame percentage under one fixed selection method. The working title still refers to multiple methods and parameters. Final wording remains with the author and supervisor (O01). |
 
@@ -33,4 +33,12 @@ Updated 11 December 2026.
 
 Locked sync, lockfile consistency, Ruff lint and formatting passed. A fresh core installation with NumPy 2.5.5 and tifffile 2026.11.26 imported the wheel outside the checkout, decoded all samples of a 5 × 2 RGB16 fixture exactly, and rejected the same file after its pixel offset was redirected into its header. Tested wheel SHA-256 `c4ab9967f720c5169b633dfdb49674a9f2d1277673cc85487409dec0e9e71f6c`. Representative observational exports, scientific ROI suitability and the cost of hashing await pilot evidence.
 
-**Next action.** M03 is ready for author approval to commit.
+M03 was committed and pushed at `2a948e0`.
+
+## M04 · Metric execution for an individual stack
+
+**Implemented and verified, pending author review.** The [metric executor](src/astronomical_frame_selection/analysis/metrics.py) resolves implementation IDs and effective parameters and produces whole-stack or per-region measurements. The [contract](docs/DATA_FORMATS.md#measuring-an-individual-stack-m04) specifies sample conversion, units, region identity and local failure handling.
+
+**Verification, 11 December 2026.** On Windows with CPython 3.12.0, all 163 tests passed with zero skips, including 18 [M04 cases](tests/test_metrics.py). Three regressions reproduced the execution-boundary defect before correction. Hand-assembled selections containing an invalid later parameter, duplicate ID or no entries now produce zero metric calls. On both a synthetic array and a decoded TIFF, the callback checked all 18 RGB channel values in a three-column, two-row interior rectangle against hand-written expectations. Numerical tests confirmed the endpoint difference −65,535 and squared difference 4,294,836,225. Locked sync, lockfile consistency, Ruff lint and formatting passed. All 18 M04 cases passed independently outside the checkout against the wheel built from the source distribution. Tested wheel SHA-256 `55ea3ac630f4f50de3c1cc5cd3c2079bf2943b64c0ad44f85c423cce154aacfa`.
+
+**Next action.** M04 is ready for author approval to commit.
