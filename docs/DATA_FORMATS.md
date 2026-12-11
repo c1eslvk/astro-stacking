@@ -64,6 +64,14 @@ Illustrative recording fragment with a deliberately absent reference and an unve
 
 Represent cancellation separately from a failed measurement and identify unattempted work. Metric formulas, parameters and units, ROI counts and aggregation, and the quantitative handling of invalid or near-zero scientific values remain pilot decisions. NaN and infinity are unavailable results. Zero is finite and available when the calculation is valid.
 
+### M01 in-memory records
+
+In [domain.py](../src/astronomical_frame_selection/domain.py), `RecordingId` groups object, session and recording IDs. `StackId` adds a local stack ID. Identity comparisons include the full parent context. Labels must contain non-whitespace text and retain their original spelling.
+
+`Measurement` associates a stack, nominal retained percentage in (0, 100], metric implementation ID and unit with a numeric outcome or a `Reason`. A region-level value carries its ROI ID. A value aggregated across regions carries its aggregation rule. The `available` property includes valid zero. NaN and either infinity produce a reason with code `non_finite_result` and an explanation.
+
+`Finding` attaches a reason to a recording or stack. `Eligibility` records exclusions for one recording and one `AnalysisPurpose`. An empty tuple of exclusions means eligible for that purpose. Callers supply the exclusions. Eligibility rules, registry parsing and export representations belong to later milestones.
+
 ## Run directory and exports
 
 Create a unique run directory under the selected output root, normally `results/`. Use the shared run ID in `run.json` and every CSV. Write each artifact completely before publishing it and write the final run status last. An artifact inventory reflects completed files. Keep older runs even when a new run fails or is cancelled.

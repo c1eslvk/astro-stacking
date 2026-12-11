@@ -31,7 +31,7 @@ Install Python 3.12, Git, and uv. From the project root, run:
 uv sync --locked
 ```
 
-uv creates the isolated `.venv` environment and installs the development dependencies from `uv.lock`. Use `uv run` to run commands in that environment.
+uv creates the isolated `.venv` environment and installs the package in editable mode with its locked development dependencies. For a core-only environment, use `uv sync --locked --no-dev`. Verify the installed domain with `uv run --no-sync python -I -c "import astronomical_frame_selection.domain"`.
 
 ```powershell
 uv run ruff check .
@@ -39,6 +39,6 @@ uv run ruff format --check .
 uv run pytest
 ```
 
-Run `uv run ruff format .` to apply formatting. pytest reports that no tests were collected until the project has tests.
+Run `uv run ruff format .` to apply formatting. The repository-level tests cover the [domain records](docs/DATA_FORMATS.md#metrics-findings-and-eligibility) and installed package import. See [project status](PROJECT_STATUS.md) for verified milestones.
 
 Keep raw research files in an ignored location such as `data/raw/` and generated experiment results in `results/`. Use these locations for large images in formats such as PNG that Git does not ignore by extension.
