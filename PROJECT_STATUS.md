@@ -1,11 +1,11 @@
 # Project status
 
-Updated 11 December 2026.
+Updated 12 December 2026.
 
 | Area | Status |
 |---|---|
 | Thesis synchronization | Initial English drafts cover Chapters 1–5. Chapter 6 documents the repository and test-discovery baseline. Chapters 7–9 await experimental evidence. |
-| Application | M01–M03 are committed. M04 implements individual-stack metric execution in the working tree based on M03 (`2a948e0`). M05 awaits separate approval. |
+| Application | M01–M05 are complete. The author approved the corrected M05 recording and batch workflow on 12 December 2026. |
 | Pilot and main study | Both remain pending. The pilot will inform final processing settings, metric choices, region rules and repeatability conventions before main analysis. |
 | Title | The approved experiment varies one retained frame percentage under one fixed selection method. The working title still refers to multiple methods and parameters. Final wording remains with the author and supervisor (O01). |
 
@@ -27,7 +27,7 @@ Updated 11 December 2026.
 
 ## M03 · TIFF decoding and ROI checks
 
-**Implemented and verified, pending author review.** The [TIFF reader](src/astronomical_frame_selection/storage/tiff.py) inspects headers and decodes exact read-only RGB16 pixels on demand. [Recording inspection](src/astronomical_frame_selection/storage/inspection.py) checks dimensions and saved rectangle bounds, retains stack-specific findings, and verifies that the recorded manual review matches the ROI and reviewed TIFFs. The [data contract](docs/DATA_FORMATS.md#tiff-and-roi) describes the scope digest and recording fields.
+**Complete, committed and pushed.** The [TIFF reader](src/astronomical_frame_selection/storage/tiff.py) inspects headers and decodes exact read-only RGB16 pixels on demand. [Recording inspection](src/astronomical_frame_selection/storage/inspection.py) checks dimensions and saved rectangle bounds, retains stack-specific findings, and verifies that the recorded manual review matches the ROI and reviewed TIFFs. The [data contract](docs/DATA_FORMATS.md#tiff-and-roi) describes the scope digest and recording fields.
 
 **Verification, 11 December 2026.** All 145 tests passed on Windows with CPython 3.12.0, including 56 [M03 cases](tests/test_tiff_roi.py), with zero skips. Eleven regression cases reproduced the three review findings before correction. The updated suite checks metadata overlap in classic TIFF and BigTIFF, linked metadata directories, valid pixels preceding a directory, multiple logical images in one directory and dangling next-directory pointers. An incomplete recording requires an available named ROI basis before a review digest can be issued. Re-anchoring to an available alternate stack permits renewed review. The suite also covers exact non-square RGB16 samples, separate and contiguous channels, strips and tiles, byte order, geometry, rectangle membership and invalidation after file or ROI changes.
 
@@ -37,8 +37,24 @@ M03 was committed and pushed at `2a948e0`.
 
 ## M04 · Metric execution for an individual stack
 
-**Implemented and verified, pending author review.** The [metric executor](src/astronomical_frame_selection/analysis/metrics.py) resolves implementation IDs and effective parameters and produces whole-stack or per-region measurements. The [contract](docs/DATA_FORMATS.md#measuring-an-individual-stack-m04) specifies sample conversion, units, region identity and local failure handling.
+**Complete, committed and pushed** at `cb5f9e2`. The [metric executor](src/astronomical_frame_selection/analysis/metrics.py) resolves implementation IDs and effective parameters and produces whole-stack or per-region measurements. The [contract](docs/DATA_FORMATS.md#measuring-an-individual-stack-m04) specifies sample conversion, units, region identity and local failure handling.
 
 **Verification, 11 December 2026.** On Windows with CPython 3.12.0, all 163 tests passed with zero skips, including 18 [M04 cases](tests/test_metrics.py). Three regressions reproduced the execution-boundary defect before correction. Hand-assembled selections containing an invalid later parameter, duplicate ID or no entries now produce zero metric calls. On both a synthetic array and a decoded TIFF, the callback checked all 18 RGB channel values in a three-column, two-row interior rectangle against hand-written expectations. Numerical tests confirmed the endpoint difference −65,535 and squared difference 4,294,836,225. Locked sync, lockfile consistency, Ruff lint and formatting passed. All 18 M04 cases passed independently outside the checkout against the wheel built from the source distribution. Tested wheel SHA-256 `55ea3ac630f4f50de3c1cc5cd3c2079bf2943b64c0ad44f85c423cce154aacfa`.
 
-**Next action.** M04 is ready for author approval to commit.
+## M05 · Recording and batch workflow
+
+**Verified and approved by the author.** The [shared workflow](src/astronomical_frame_selection/workflow.py) processes a recording, a selected batch or the whole registry. The [in-memory contract](docs/DATA_FORMATS.md#recording-and-batch-results-m05) covers resolved settings, same-recording differences, eligibility, and partial results on cancellation.
+
+**Verification after focused review, 12 December 2026.** Twelve failing regression cases reproduced all five findings before correction. The [28 workflow cases](tests/test_workflow.py) now cover the original acceptance criteria and the corrections below.
+
+| Finding | Verified outcome |
+|---|---|
+| Pareto configuration accepted unrelated metrics | Swapped criteria, duplicate IDs, local contrast and a background region in the noise role fail before inspection. A correctly configured but unavailable noise criterion excludes only the front. |
+| Mixed numeric operands lost precision | A tested integer one above the binary64 reference at 2⁵³ yields +1 ADU. Reversing the operands yields −1 ADU. Cases cover large exact integers, once-rounded fractional differences and overflow with both absolute values preserved. |
+| Independent comparison accepted a foreign row | Foreign tested and reference rows from another session are rejected even with identical local recording, stack and ROI IDs. Valid batch differences remain −399 and +400 ADU in either reference order. |
+| Inspection continued opening TIFFs after cancellation | A request during the second recording’s first header inspection stops before its second file opens. Progress identifies that file and the previous recording retains its completed comparisons. |
+| Auxiliary measurements could use a substituted TIFF | With absent or malformed ROI, a same-size replacement before decode yields a local `source_changed` finding. The unaffected stack retains its whole-stack value. |
+
+All 191 tests passed with zero skips on Windows with CPython 3.12.0 and pytest 9.2.0. All 191 also passed in a fresh environment outside the checkout against the wheel built from the source distribution. Isolated Python confirmed the workflow imported from that environment’s site-packages. Dependencies came from a locked uv export. The uv 0.12.17 lockfile check and locked development sync, Ruff 0.17.6 lint and repository formatting passed. Tested wheel SHA-256 `30f731acb3220fa0b25bce3d02b2b09976aa50862a29026edf50ab8c8cef1667`.
+
+Verification used synthetic TIFFs and test metrics. Representative observations, hashing overhead and scientific metric selection await pilot evidence.

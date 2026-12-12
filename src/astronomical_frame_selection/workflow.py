@@ -1,0 +1,228 @@
+"""Shared sequential workflow for a registry selection. All results are in memory."""
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from threading import Event
+
+from .analysis.comparisons import (
+    Comparison,
+    ParetoInputs,
+    compare_recording,
+    recording_eligibility,
+)
+from .analysis.metrics import (
+    ConfigurationError,
+    MetricCatalog,
+    Parameters,
+    ResolvedSelection,
+    iter_measurements,
+)
+from .domain import (
+    Eligibility,
+    Finding,
+    Measurement,
+    RecordingId,
+    RegionPurpose,
+    Registry,
+    RegistryRecording,
+    RegistryStack,
+    StackId,
+    VariantFinding,
+)
+from .storage.inspection import (
+    RecordingInspection,
+    StackHeader,
+    inspect_recording_inputs,
+)
+from .storage.registry import read_registry, resolve_scope
+from .storage.tiff import StackReadError, decode_tiff
+
+
+@dataclass(frozen=True)
+class Progress:
+    stage: str
+    recording: RecordingId
+    completed: int
+    total: int
+    stack: StackId | None = None
+    metric_id: str | None = None
+
+
+@dataclass(frozen=True)
+class RunSettings:
+    registry: Registry
+    selected: tuple[RecordingId, ...]
+    metrics: ResolvedSelection
+    pareto: ParetoInputs | None
+
+
+@dataclass(frozen=True)
+class RecordingResult:
+    recording: RecordingId
+    inspection: RecordingInspection
+    findings: tuple[Finding | VariantFinding, ...]
+    measurements: tuple[Measurement, ...]
+    comparisons: tuple[Comparison, ...]
+    eligibility: tuple[Eligibility, ...]
+
+
+@dataclass(frozen=True)
+class RunResult:
+    settings: RunSettings
+    recordings: tuple[RecordingResult, ...]
+    stopped_at: Progress | None
+
+
+class _Cancelled(Exception):
+    def __init__(self, checkpoint: Progress):
+        self.checkpoint = checkpoint
+
+
+def _measure(
+    item: StackHeader,
+    inspection: RecordingInspection,
+    metrics: ResolvedSelection,
+    checkpoint: Callable[[Progress], None],
+    measurements: list[Measurement],
+    findings: list[Finding | VariantFinding],
+) -> None:
+    stack = item.stack
+    try:
+        pixels = decode_tiff(stack.path, expected_sha256=item.header.sha256)
+    except StackReadError as error:
+        findings.append(Finding(stack.id, error.reason))
+        return
+
+    def before_metric(index: int, key: str) -> None:
+        checkpoint(
+            Progress("metric", stack.id.recording, index, len(metrics), stack.id, key)
+        )
+
+    roi_reason = None
+    if not inspection.verified:
+        roi_reason = next(
+            f.reason
+            for f in inspection.findings
+            if f.reason.code in ("invalid_roi", "missing_roi", "unverified_roi")
+        )
+    measurements.extend(
+        iter_measurements(
+            stack,
+            pixels,
+            inspection.roi.regions if inspection.roi else (),
+            metrics,
+            before_metric=before_metric,
+            roi_unavailable=roi_reason,
+        )
+    )
+
+
+def _select(
+    registry: Registry,
+    selection: str | RecordingId | Sequence[str | RecordingId] | None,
+) -> tuple[RegistryRecording, ...]:
+    ordered = resolve_scope(registry, all_recordings=True)
+    if selection is None:
+        return ordered
+    selectors = (selection,) if isinstance(selection, (str, RecordingId)) else selection
+    wanted = {resolve_scope(registry, recording=s)[0].id for s in selectors}
+    if not wanted:
+        raise ConfigurationError("select at least one recording")
+    return tuple(r for r in ordered if r.id in wanted)
+
+
+def analyze(
+    path: Path,
+    catalog: MetricCatalog,
+    selections: Mapping[str, Parameters],
+    *,
+    recordings: str | RecordingId | Sequence[str | RecordingId] | None = None,
+    pareto: ParetoInputs | None = None,
+    progress: Callable[[Progress], None] | None = None,
+    cancel: Event | None = None,
+) -> RunResult:
+    """Read settings once. A missing recording selector selects the whole registry."""
+    registry = read_registry(path)
+    selected = _select(registry, recordings)
+    metrics = catalog.resolve(selections)
+    if pareto is not None:
+        definitions = {m.definition.implementation_id: m.definition for m in metrics}
+        for key, outcome, purpose in (
+            (pareto.sharpness, "detail_sharpness", RegionPurpose.DETAIL),
+            (pareto.on_object_noise, "on_object_noise", RegionPurpose.ON_OBJECT_NOISE),
+        ):
+            definition = definitions.get(key)
+            if definition is None or (
+                definition.scientific_outcome,
+                definition.purpose,
+            ) != (outcome, purpose):
+                raise ConfigurationError(
+                    f"Pareto {outcome} requires a selected {outcome} metric on {purpose.value} regions, got {key!r}"
+                )
+    settings = RunSettings(registry, tuple(r.id for r in selected), metrics, pareto)
+    results = []
+
+    def checkpoint(event: Progress) -> None:
+        if progress is not None:
+            progress(event)
+        if cancel is not None and cancel.is_set():
+            raise _Cancelled(event)
+
+    def before_header(stack: RegistryStack, completed: int, total: int) -> None:
+        checkpoint(
+            Progress("inspect_stack", stack.id.recording, completed, total, stack.id)
+        )
+
+    for index, recording in enumerate(selected):
+        try:
+            checkpoint(Progress("inspect", recording.id, index, len(selected)))
+            inspection = inspect_recording_inputs(
+                registry,
+                recording,
+                fingerprint_inputs=True,
+                before_header=before_header,
+            )
+        except _Cancelled as stop:
+            return RunResult(settings, tuple(results), stop.checkpoint)
+        findings = list(inspection.findings)
+        ambiguous = {
+            s.id
+            for f in findings
+            if isinstance(f, VariantFinding)
+            and f.reason.code
+            in ("duplicate_variant", "duplicate_stack_id", "shared_source")
+            for s in f.sources
+        }
+        usable = [h for h in inspection.headers if h.stack.id not in ambiguous]
+        measured: list[Measurement] = []
+        try:
+            for n, item in enumerate(usable):
+                checkpoint(
+                    Progress("stack", recording.id, n, len(usable), item.stack.id)
+                )
+                _measure(item, inspection, metrics, checkpoint, measured, findings)
+            checkpoint(Progress("compare", recording.id, index, len(selected)))
+        except _Cancelled as stop:
+            results.append(
+                RecordingResult(
+                    recording.id, inspection, tuple(findings), tuple(measured), (), ()
+                )
+            )
+            return RunResult(settings, tuple(results), stop.checkpoint)
+        values = tuple(measured)
+        comparisons = compare_recording(recording, values, inspection.verified)
+        eligibility = recording_eligibility(
+            recording, tuple(findings), values, comparisons, pareto
+        )
+        results.append(
+            RecordingResult(
+                recording.id,
+                inspection,
+                tuple(findings),
+                values,
+                comparisons,
+                eligibility,
+            )
+        )
+    return RunResult(settings, tuple(results), None)

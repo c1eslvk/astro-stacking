@@ -1,6 +1,6 @@
 """Resolve metric implementations before measuring individual RGB16 stacks."""
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from math import isfinite
 from types import MappingProxyType
@@ -147,6 +147,19 @@ def measure_stack(
     metrics: ResolvedSelection,
 ) -> tuple[Measurement, ...]:
     """Run a resolved selection on supplied source pixels and applicable regions."""
+    return tuple(iter_measurements(stack, pixels, regions, metrics))
+
+
+def iter_measurements(
+    stack: RegistryStack,
+    pixels: NDArray[np.uint16],
+    regions: Sequence[Region],
+    metrics: ResolvedSelection,
+    *,
+    before_metric: Callable[[int, str], None] | None = None,
+    roi_unavailable: Reason | None = None,
+) -> Iterator[Measurement]:
+    """Yield finished values and allow the caller to stop before the next metric."""
     if not isinstance(metrics, ResolvedSelection):
         raise ConfigurationError(
             "measure_stack requires a selection from MetricCatalog.resolve"
@@ -156,19 +169,21 @@ def measure_stack(
     size = ImageSize(pixels.shape[1], pixels.shape[0])
     if len({r.region_id for r in regions}) != len(regions):
         raise ValueError("duplicate region ID")
-    results = []
-    for metric in metrics:
+    for index, metric in enumerate(metrics):
         definition = metric.definition
+        if before_metric is not None:
+            before_metric(index, definition.implementation_id)
         applicable = [r for r in regions if r.purpose == definition.purpose]
         for region in applicable or [None]:
-            results.append(
-                Measurement(
-                    stack=stack.id,
-                    retained_percent=stack.retained_percent,
-                    metric_id=definition.implementation_id,
-                    unit=definition.unit,
-                    outcome=_evaluate(metric, pixels, size, region),
-                    roi_id=region.region_id if region else None,
-                )
+            yield Measurement(
+                stack=stack.id,
+                retained_percent=stack.retained_percent,
+                metric_id=definition.implementation_id,
+                unit=definition.unit,
+                outcome=(
+                    roi_unavailable
+                    if roi_unavailable and definition.purpose is not None
+                    else _evaluate(metric, pixels, size, region)
+                ),
+                roi_id=region.region_id if region else None,
             )
-    return tuple(results)

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from decimal import Decimal
 
@@ -106,7 +107,11 @@ def _review_matches(data: object, digest: str, headers: list[StackHeader]) -> bo
 
 
 def inspect_recording_inputs(
-    registry: Registry, recording: RegistryRecording
+    registry: Registry,
+    recording: RegistryRecording,
+    *,
+    fingerprint_inputs: bool = False,
+    before_header: Callable[[RegistryStack, int, int], None] | None = None,
 ) -> RecordingInspection:
     """Inspect one registered recording without decoding or retaining pixel arrays."""
     variants = inspect_recording(registry, recording)
@@ -129,11 +134,14 @@ def inspect_recording_inputs(
             findings.append(Finding(recording.id, Reason("invalid_roi", str(error))))
 
     headers = []
-    for stack in recording.stacks:
-        if stack.path in skipped:
-            continue
+    candidates = [s for s in recording.stacks if s.path not in skipped]
+    for index, stack in enumerate(candidates):
+        if before_header is not None:
+            before_header(stack, index, len(candidates))
         try:
-            header = inspect_tiff(stack.path, fingerprint=roi is not None)
+            header = inspect_tiff(
+                stack.path, fingerprint=fingerprint_inputs or roi is not None
+            )
             headers.append(StackHeader(stack, header))
         except StackReadError as error:
             findings.append(Finding(stack.id, error.reason))

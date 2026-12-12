@@ -188,10 +188,18 @@ def _check_segments(page: tifffile.TiffPage, stream: BinaryIO) -> None:
             raise ValueError(f"pixel segment {i} overlaps TIFF metadata")
 
 
-def decode_tiff(path: Path) -> NDArray[np.uint16]:
+def decode_tiff(
+    path: Path, *, expected_sha256: str | None = None
+) -> NDArray[np.uint16]:
     """Decode one read-only (height, width, RGB) array from the original TIFF."""
     with _open_image(path) as (stream, page):
         try:
+            if expected_sha256 is not None:
+                stream.seek(0)
+                if hashlib.file_digest(stream, "sha256").hexdigest() != expected_sha256:
+                    raise StackReadError(
+                        path, "source_changed", "TIFF differs from inspected content"
+                    )
             _check_segments(page, stream)
             pixels = page.asarray(maxworkers=1)
             if page.axes == "SYX":
@@ -201,6 +209,8 @@ def decode_tiff(path: Path) -> NDArray[np.uint16]:
                 or pixels.dtype != np.uint16
             ):
                 raise ValueError("unexpected decoded sample shape or type")
+        except StackReadError:
+            raise
         except (
             ValueError,
             OSError,
