@@ -39,7 +39,44 @@ uv run ruff format --check .
 uv run pytest
 ```
 
-Run `uv run ruff format .` to apply formatting. The repository-level tests cover the domain records, installed package import and [version-1 registry](docs/DATA_FORMATS.md#implemented-version-1). To inspect a registry from Python:
+Run `uv run ruff format .` to apply formatting.
+
+## Command line
+
+The core installation provides `afs`. From the project root, run these commands against your [version-1 registry](docs/DATA_FORMATS.md#implemented-version-1). Replace the example paths and identifiers with those in your study.
+
+```powershell
+uv run --no-sync afs validate --registry experiment.json --all
+uv run --no-sync afs analyze --registry experiment.json --recording saturn-pilot-01
+uv run --no-sync afs analyze --registry experiment.json --recording moon s1 r1 --output-root "my runs"
+uv run --no-sync afs analyze --registry experiment.json --all --output-root results
+```
+
+Choose `--all` or `--recording` with either one unique local ID or three IDs in object, session, recording order. Relative TIFF paths start at the registry directory. Relative output roots start at the working directory and default to `results/`.
+
+An ID such as `-east` works directly. For IDs beginning with `--` or equal to `-h`, place all other options first and finish with `--recording --` followed by one or three literal IDs. The second example selects a recording named `--all`.
+
+```powershell
+uv run --no-sync afs validate --registry experiment.json --recording moon s1 -east
+uv run --no-sync afs analyze --registry experiment.json --output-root "wyniki-Łódź" --recording -- moon s1 --all
+```
+
+Read redirected stdout and stderr as UTF-8. On Windows, supply ordinary paths for long registry, TIFF and output locations. The application adds extended-length prefixes internally for file access.
+
+`validate` reports registry findings, file presence, TIFF headers, geometry and saved region verification without creating a run. Pixel decoding happens during `analyze`, which repeats inspection and saves [format-1 results](docs/DATA_FORMATS.md#saved-run-format-1-m07). Analysis writes the absolute directory path to stdout and sends progress, findings and termination details to stderr.
+
+**M08 uses diagnostic measurements only.** The CLI computes the arithmetic mean of the stored red samples for each usable stack and each verified detail rectangle. These values exercise the pipeline. Scientific quality metrics and Pareto criteria await pilot approval. See [diagnostic definitions](docs/DATA_FORMATS.md#cli-diagnostics-m08).
+
+| Exit | Meaning |
+|---|---|
+| 0 | Completed, possibly with local findings or exclusions |
+| 1 | Operational failure, such as an unreadable registry or output failure |
+| 2 | Invalid arguments or an unknown or ambiguous recording |
+| 130 | Ctrl+C stopped the operation at a checkpoint. Analysis prints the saved partial directory when publication succeeds. |
+
+## Python API
+
+To inspect a registry from Python:
 
 ```python
 from pathlib import Path

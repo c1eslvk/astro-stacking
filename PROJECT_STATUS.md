@@ -5,7 +5,7 @@ Updated 12 December 2026.
 | Area | Status |
 |---|---|
 | Thesis synchronization | Initial English drafts cover Chapters 1–5. Chapter 6 documents the repository and test-discovery baseline. Chapters 7–9 await experimental evidence. |
-| Application | M01–M07 are complete. The author approved the corrected M07 implementation on 12 December 2026. |
+| Application | M01–M08 are complete. The author approved the corrected M08 implementation on 12 December 2026. |
 | Pilot and main study | Both remain pending. The pilot will inform final processing settings, metric choices, region rules and repeatability conventions before main analysis. |
 | Title | The approved experiment varies one retained frame percentage under one fixed selection method. The working title still refers to multiple methods and parameters. Final wording remains with the author and supervisor (O01). |
 
@@ -89,3 +89,23 @@ The [regression suite](tests/test_runs.py) reproduced all four review findings i
 | Plotting limits | PNG and PDF rendering retained separate ordered points for an integer of $10^{400}$ versus 1, opposite signs at $10^{308}$ and adjacent integers at $2^{53}$. A synthetic Pareto PNG with both extreme axes was visually checked. |
 
 On Windows with CPython 3.12.0, pytest 9.2.0 and Matplotlib 3.11.2, **227 tests passed with zero skips** in the checkout and **227 passed with zero skips** outside it using isolated Python and a fresh installation from a wheel built from the source distribution. The installed run module resolved to site-packages. Locked sync and export, lockfile consistency, Ruff lint and formatting passed. Corrected wheel SHA-256 `94b4f01fa07432f61cc0b27df063730c536cba86c3bc706d2513c3344d2f3bbf`. Lockfile SHA-256 `c0753e6d14ae5e63c99bb6e1ee42a09f08cd2fe297ee9ca212ebdd63a5f38872`. These checks concern synthetic inputs and software behavior.
+
+## M08 · Working command-line interface
+
+**Verified and approved by the author** on 12 December 2026 based on `6eb5280`. The [installed CLI](src/astronomical_frame_selection/cli.py) provides [validation and saved analysis](README.md#command-line) with explicit scope, registry-relative inputs, configurable output roots, progress and cooperative cancellation. The [diagnostic means](docs/DATA_FORMATS.md#cli-diagnostics-m08) cover whole stacks and verified detail regions. Pilot metric selection and scientific validation remain open.
+
+The [initial 16 CLI cases](tests/test_cli.py) exercise the installed launcher with generated TIFFs, ambiguous and fully scoped identities, usage errors, operational failures, changed review scope and incomplete recordings. The synthetic batch retained two eligible paired contributions with median change +0.5 ADU. A missing reference and a truncated TIFF generated separate diagnostics. A long Windows output path initially failed during publication. The corrected writer and reader passed the long-path and custom-root checks. Tests delivered SIGINT synchronously during validation, measurement and export, checking exit 130 and the available partial results.
+
+**Verification.** On Windows with CPython 3.12.0 and pytest 9.2.0, all 243 tests passed with zero skips in the checkout and all 243 passed outside the checkout with isolated Python against the installed wheel built from the source distribution. Before adding development dependencies, the locked core installation without PySide6 or pytest ran both commands. Validation created no run directory and analysis returned a complete run with the expected −399 ADU change. The CLI module imported from site-packages. Locked sync, lockfile consistency, dependency exports, Ruff lint and formatting passed. Tested wheel SHA-256 `0913cef0ded12330cf23a30df376300d3373969d76d797e4e809fa726737dbfa`.
+
+### M08 corrective verification · 12 December 2026
+
+Seven new [launcher regressions](tests/test_cli.py) reproduced all three review findings before correction. All 23 CLI cases passed after correction.
+
+| Finding | Verified outcome |
+|---|---|
+| Redirected Unicode output | With a forced Windows-1252 stream default, both commands emitted UTF-8. The recording ID `Łódź-★` survived redirection and the reported `wyniki-Łódź` directory reopened successfully. |
+| Long Windows input paths | Both commands handled deeply nested absolute TIFF paths and a deeply nested registry with relative TIFF names. Checks covered both headers, the stored paths, the input SHA-256, a 501 ADU measurement and a −399 ADU paired detail change for the verified relative inputs. |
+| Option-like identifiers | Both commands resolved `moon s -east` despite a duplicate local ID in another session. Literal selection also distinguished IDs named `--all`, `--help` and `--recording` from command options. |
+
+On Windows with CPython 3.12.0 and pytest 9.2.0, **250 tests passed with zero skips** in the checkout and **250 passed with zero skips** against a fresh installation outside the checkout using isolated Python. The corrected wheel was built from the source distribution. Before installing development dependencies, both commands ran without PySide6 or pytest. The installed CLI imported from site-packages, and the synthetic run returned the expected −399 ADU change under a Unicode output root. Locked sync, lockfile consistency, core and development exports, Ruff lint and formatting passed. Corrected wheel SHA-256 `06fc2db53777f1a8054bf270d1b7e6770c65ed629c8131eb1610350898188c4d`. Lockfile SHA-256 `c0753e6d14ae5e63c99bb6e1ee42a09f08cd2fe297ee9ca212ebdd63a5f38872`.

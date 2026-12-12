@@ -81,7 +81,7 @@ Within an eligible complete, verified recording, use direct pairwise dominance c
 
 **CLI.** Use `afs validate` and `afs analyze` with a required registry path and a choice of `--recording` or `--all`. Resolve an ambiguous recording selector before measurement. Full scope preserves dataset roles. Analyze performs its own validation. Standalone validation prints a concise inspection summary and creates no run directory. During analysis reserve stdout for the published run path and use stderr for progress and diagnostics. Exit codes are 0 for completion, 1 for operational failure, 2 for usage errors, and 130 for cancellation. Scientific findings and exclusions can accompany successful completion. Print the partial run path on cancellation when successfully saved.
 
-Illustrative invocations use `--registry` and `--output-root`. These option spellings remain implementation details.
+The installed M08 command accepts `--registry` and exactly one scope. Supply `--recording ID` for a unique local recording or `--recording OBJECT SESSION ID` for a scoped identity. With `--recording --`, the remaining one or three tokens are literal identifiers, including option names. Unknown and ambiguous selections are usage errors. Unreadable and malformed registries are operational failures. Analysis accepts `--output-root` and uses the [diagnostic measurements](DATA_FORMATS.md#cli-diagnostics-m08) pending the pilot. Redirected streams use UTF-8 so a caller can recover the published directory and diagnostic text across Windows code pages.
 
 ```powershell
 afs validate --registry experiment.json --all
@@ -107,7 +107,7 @@ Record application and runtime versions, relevant installed packages, OS and arc
 
 Maintain one version-controlled `uv.lock`, with core runtime dependencies, a PySide6 GUI extra, and development tools in separate groups. Update dependencies deliberately and verify relevant regressions. Use a versioned source release with locked CLI and desktop installation. Register `afs` as a console entry point and `afs-gui` as a Windows GUI entry point. Verify fresh Windows installations outside the development checkout. A standalone Windows release is conditional on recipient need. If needed, begin with a portable one-folder bundle built from the locked environment and verify the packaged provenance and behavior. Keep the experiment outside the installation.
 
-Once packaging is implemented, the proposed release checkout commands are `uv sync --locked --no-dev` for CLI and `uv sync --locked --no-dev --extra gui` for desktop and CLI.
+Use `uv sync --locked --no-dev` for the CLI. The planned desktop installation adds `--extra gui`.
 
 ## Limits and open decisions
 

@@ -14,6 +14,7 @@ import tifffile
 from numpy.typing import NDArray
 
 from ..domain import ImageSize, Reason
+from .paths import io_path
 
 
 class StackReadError(ValueError):
@@ -43,7 +44,7 @@ def _open_image(path: Path) -> Iterator[tuple[BinaryIO, tifffile.TiffPage]]:
         raise StackReadError(path, "unsupported_profile", "expected .tif or .tiff")
     with ExitStack() as opened:
         try:
-            stream = opened.enter_context(path.open("rb"))
+            stream = opened.enter_context(io_path(path).open("rb"))
             tif = opened.enter_context(tifffile.TiffFile(stream, _multifile=False))
             page = tif.pages[0]
             layout = tif.tiff

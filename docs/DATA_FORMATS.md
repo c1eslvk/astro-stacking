@@ -202,3 +202,20 @@ JSON represents decimal percentages as exact strings when parsed as decimals. Fr
 [Matplotlib figures](../src/astronomical_frame_selection/reporting/figures.py) use the same rows for each numbered PNG and vector PDF pair. Recording panels show absolute values, changes and available fronts. Session panels show medians and recurrence separately for each object and role. Ordinary plots use linear floating-point coordinates. An axis switches to explicitly labeled ordered positions when a nonzero magnitude falls outside $[10^{-100},10^{100}]$ or adjacent display values differ by at most $10^{-12}$ times the larger absolute magnitude. These display bounds leave room for tick calculations and avoid merging close coordinates. Equal values share a position. Equal spacing on an ordered axis conveys rank only. Long tick labels use an index and approximate scientific notation. Numerical comparisons and Pareto membership use the original values, which remain available in the tables.
 
 Cancellation during analysis retains finished rows in JSON and omits batch summaries and exports. After aggregation, the export checkpoint counts completed files out of the six tables and two files per figure. Cancellation here retains computed summaries and only the published files. The diagnostic log records findings, omissions, exclusions, termination and fatal tracebacks. A required export failure marks the run failed. A diagnostic write or publication error also fails the run, even if the logging library suppresses the exception. An incomplete log is excluded from the inventory. The manifest retains completed exports and the error when it can be written. A failure writing the manifest itself propagates to the caller.
+
+### CLI diagnostics (M08)
+
+The [console entry point](../src/astronomical_frame_selection/cli.py) uses the version-1 reader and recording selector for both commands. Validation reports the number of readable headers relative to registered stacks, whether the saved manual review matches, and the number of findings. A truncated pixel segment can pass header inspection and fail during analysis. Validation leaves the output directory untouched.
+
+Analysis calls the shared saved-run workflow with [two diagnostic implementations](../src/astronomical_frame_selection/analysis/diagnostics.py). For a nonempty pixel set $A$, both compute $|A|^{-1}\sum_{(x,y)\in A} I[y,x,0]$ in analog-to-digital units (ADU). Channel zero is the stored red sample. The executor supplies binary64 samples. Neither implementation has adjustable parameters.
+
+| Implementation ID | Pixel set |
+|---|---|
+| `diagnostic.stack_red_mean` | All pixels of the decoded stack, including when a region review is unavailable. |
+| `diagnostic.detail_red_mean` | Each verified detail rectangle separately. Missing or unverified regions yield a reason. |
+
+These diagnostics exercise source decoding, region selection and pairing. A difference measures a change in encoded mean intensity. Scientific interpretation of image quality requires pilot evidence. The CLI supplies no Pareto criteria. The saved run therefore records `pareto_inputs_unset`, empty membership and unavailable recurrence. A completed diagnostic run can include these exclusions.
+
+The CLI reports the saved directory on a single stdout line for complete and cancelled analyses. Progress and diagnostics go to stderr. Both streams use UTF-8 when redirected. Selection errors detected during analysis preparation may leave a failed run with a diagnostic log. A failed operation emits no success path on stdout.
+
+On Windows, the [shared path helper](../src/astronomical_frame_selection/storage/paths.py) applies extended-length syntax when reading registries, checking file presence, opening TIFFs for hashing and decoding, publishing artifacts and reopening runs. The registered source spelling remains part of the manual review digest. Internal prefixes leave saved path identities and the reported output directory intact.

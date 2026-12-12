@@ -22,6 +22,7 @@ from .analysis.metrics import MetricCatalog, Parameters
 from .domain import AnalysisPurpose, RecordingId
 from .reporting import figures
 from .reporting.tables import COLUMNS, Tables, build_tables, encode, write_csv
+from .storage.paths import io_path
 from .workflow import (
     Progress,
     RecordingResult,
@@ -179,7 +180,7 @@ def _validate_snapshot(data: dict) -> None:
 
 def read_run(directory: Path) -> dict:
     """Check the format-1 snapshot without requiring the original inputs or exports."""
-    data = json.loads((directory / "run.json").read_text(encoding="utf-8"))
+    data = json.loads((io_path(directory) / "run.json").read_text(encoding="utf-8"))
     if (
         not isinstance(data, dict)
         or type(data.get("format_version")) is not int
@@ -324,9 +325,10 @@ def analyze_and_save(
     start = perf_counter()
     now = datetime.now(UTC)
     environment = provenance()
-    directory = Path(output_root).absolute() / (
+    public_directory = Path(output_root).absolute() / (
         now.strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex
     )
+    directory = io_path(public_directory)
     directory.mkdir(parents=True)
     artifacts = []
     data = dict(
@@ -467,4 +469,4 @@ def analyze_and_save(
                     json.dumps(data, default=encode, allow_nan=False, indent=2),
                     encoding="utf-8",
                 )
-    return directory
+    return public_directory

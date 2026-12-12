@@ -23,10 +23,15 @@ from ..domain import (
     StackId,
     VariantFinding,
 )
+from .paths import io_path
 
 
 class RegistryError(ValueError):
     """Malformed registry input or a selector that cannot resolve its scope."""
+
+
+class SelectionError(RegistryError):
+    """The requested recording does not identify a unique recording."""
 
 
 def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -303,7 +308,7 @@ def read_registry(path: Path) -> Registry:
     """Read registry data only. Errors include the input filename."""
     path = Path(path).absolute()
     try:
-        content = path.read_bytes()
+        content = io_path(path).read_bytes()
         root = json.loads(
             content.decode("utf-8"),
             object_pairs_hook=_unique_fields,
@@ -324,7 +329,7 @@ def resolve_scope(
     all_recordings: bool = False,
 ) -> tuple[RegistryRecording, ...]:
     if all_recordings == (recording is not None):
-        raise RegistryError("select either one recording or all recordings")
+        raise SelectionError("select either one recording or all recordings")
     records = tuple(
         rec
         for obj in registry.objects
@@ -337,9 +342,9 @@ def resolve_scope(
         rec for rec in records if recording in (rec.id, rec.id.recording_id)
     )
     if not matches:
-        raise RegistryError(f"unknown recording {recording!r}")
+        raise SelectionError(f"unknown recording {recording!r}")
     if len(matches) > 1:
-        raise RegistryError(
+        raise SelectionError(
             f"ambiguous recording {recording!r}: {[r.id for r in matches]}"
         )
     return matches
@@ -358,7 +363,7 @@ def inspect_recording(
         by_percent[stack.retained_percent].append(stack)
         by_id[stack.id].append(stack)
         try:
-            info = stack.path.stat()
+            info = io_path(stack.path).stat()
         except (FileNotFoundError, NotADirectoryError):
             info = None
         except OSError as error:
