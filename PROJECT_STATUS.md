@@ -5,7 +5,7 @@ Updated 12 December 2026.
 | Area | Status |
 |---|---|
 | Thesis synchronization | Initial English drafts cover Chapters 1–5. Chapter 6 documents the repository and test-discovery baseline. Chapters 7–9 await experimental evidence. |
-| Application | M01–M05 are complete. The author approved the corrected M05 recording and batch workflow on 12 December 2026. |
+| Application | M01–M06 are complete. The author approved the verified M06 descriptive and Pareto summaries on 12 December 2026. |
 | Pilot and main study | Both remain pending. The pilot will inform final processing settings, metric choices, region rules and repeatability conventions before main analysis. |
 | Title | The approved experiment varies one retained frame percentage under one fixed selection method. The working title still refers to multiple methods and parameters. Final wording remains with the author and supervisor (O01). |
 
@@ -58,3 +58,13 @@ M03 was committed and pushed at `2a948e0`.
 All 191 tests passed with zero skips on Windows with CPython 3.12.0 and pytest 9.2.0. All 191 also passed in a fresh environment outside the checkout against the wheel built from the source distribution. Isolated Python confirmed the workflow imported from that environment’s site-packages. Dependencies came from a locked uv export. The uv 0.12.17 lockfile check and locked development sync, Ruff 0.17.6 lint and repository formatting passed. Tested wheel SHA-256 `30f731acb3220fa0b25bce3d02b2b09976aa50862a29026edf50ab8c8cef1667`.
 
 Verification used synthetic TIFFs and test metrics. Representative observations, hashing overhead and scientific metric selection await pilot evidence.
+
+## M06 · Descriptive and Pareto summaries
+
+**Verified and approved by the author.** The [summary functions](src/astronomical_frame_selection/analysis/summaries.py) compute recording fronts, session medians of paired changes and session recurrence. The [in-memory contract](docs/DATA_FORMATS.md#descriptive-and-pareto-summaries-m06) describes contributions, exclusions, dataset roles, object-level session evidence and cancellation.
+
+**Verification, 12 December 2026.** All 207 tests passed with zero skips on Windows with CPython 3.12.0 and pytest 9.2.0. All 207 also passed in a fresh environment outside the checkout against the wheel built from the source distribution, using dependencies exported from the lockfile. Isolated Python confirmed that the summary module imported from the fresh environment’s site-packages. Locked sync, lockfile consistency, Ruff lint and repository formatting passed. Tested wheel SHA-256 `4e1f841e9918e59db7f48412450e58d9ede4d8eab467aa02ae508126863ae626`.
+
+The [scientific cases](tests/test_summaries.py) and [workflow cases](tests/test_workflow.py) cover unequal sessions, separate pilot data, auxiliary exclusions, multi-ROI omissions, exact ties, adjacent floating-point values, missing criteria and zero denominators. In the hand-worked case, the median paired change was +1 ADU for a three-recording session and +10 ADU for a four-recording session. Both sessions retain their own contributions. Review reproduced and corrected three ways inconsistent inputs could enter the standalone front calculation and a recurrence numerator that could count retained membership from an excluded recording.
+
+The evidence is synthetic. Dispersion, near-zero handling, cross-session agreement, scientific metric selection and multi-ROI aggregation remain open for the pilot.

@@ -6,7 +6,6 @@ from pathlib import Path
 from threading import Event
 
 from .analysis.comparisons import (
-    Comparison,
     ParetoInputs,
     compare_recording,
     recording_eligibility,
@@ -18,8 +17,14 @@ from .analysis.metrics import (
     ResolvedSelection,
     iter_measurements,
 )
+from .analysis.summaries import (
+    ObjectSummary,
+    RecordingEvidence,
+    recording_front,
+    summarize_objects,
+)
 from .domain import (
-    Eligibility,
+    AnalysisPurpose,
     Finding,
     Measurement,
     RecordingId,
@@ -42,7 +47,7 @@ from .storage.tiff import StackReadError, decode_tiff
 @dataclass(frozen=True)
 class Progress:
     stage: str
-    recording: RecordingId
+    recording: RecordingId | None
     completed: int
     total: int
     stack: StackId | None = None
@@ -58,13 +63,10 @@ class RunSettings:
 
 
 @dataclass(frozen=True)
-class RecordingResult:
-    recording: RecordingId
+class RecordingResult(RecordingEvidence):
     inspection: RecordingInspection
     findings: tuple[Finding | VariantFinding, ...]
     measurements: tuple[Measurement, ...]
-    comparisons: tuple[Comparison, ...]
-    eligibility: tuple[Eligibility, ...]
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,7 @@ class RunResult:
     settings: RunSettings
     recordings: tuple[RecordingResult, ...]
     stopped_at: Progress | None
+    objects: tuple[ObjectSummary, ...] | None = None
 
 
 class _Cancelled(Exception):
@@ -206,7 +209,14 @@ def analyze(
         except _Cancelled as stop:
             results.append(
                 RecordingResult(
-                    recording.id, inspection, tuple(findings), tuple(measured), (), ()
+                    inspection,
+                    tuple(findings),
+                    tuple(measured),
+                    recording=recording.id,
+                    role=recording.role,
+                    comparisons=(),
+                    eligibility=(),
+                    membership=(),
                 )
             )
             return RunResult(settings, tuple(results), stop.checkpoint)
@@ -217,12 +227,30 @@ def analyze(
         )
         results.append(
             RecordingResult(
-                recording.id,
                 inspection,
                 tuple(findings),
                 values,
-                comparisons,
-                eligibility,
+                recording=recording.id,
+                role=recording.role,
+                comparisons=comparisons,
+                eligibility=eligibility,
+                membership=recording_front(
+                    recording.id,
+                    comparisons,
+                    pareto,
+                    registry.expected_percentages[recording.role],
+                )
+                if pareto
+                and any(
+                    e.purpose == AnalysisPurpose.FULL_PARETO_FRONT and e.eligible
+                    for e in eligibility
+                )
+                else (),
             )
         )
-    return RunResult(settings, tuple(results), None)
+    try:
+        checkpoint(Progress("aggregate", None, len(results), len(selected)))
+    except _Cancelled as stop:
+        return RunResult(settings, tuple(results), stop.checkpoint)
+    objects = summarize_objects(results, registry.expected_percentages, metrics)
+    return RunResult(settings, tuple(results), None, objects)

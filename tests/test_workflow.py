@@ -461,3 +461,50 @@ def test_unrepresentable_difference_retains_absolute_values(
     assert change.tested.outcome == tested_value
     assert baseline.tested.outcome == reference_value
     assert baseline.difference == 0
+
+
+def test_workflow_summary_uses_only_complete_eligible_recordings(tmp_path):
+    run = analyze(registry_fixture(tmp_path), catalog(), KEYS, pareto=PARETO)
+    (obj,) = run.objects
+    (session,) = obj.sessions
+    assert [x.recording_id for x in session.recordings] == [
+        "absent",
+        "damaged",
+        "first",
+        "second",
+    ]
+    sharp, _, optional = session.medians[:3]
+    assert sharp.median == 0.5
+    assert [r.recording_id for r in sharp.contributors] == ["first", "second"]
+    assert optional.recording_count == 0
+    assert all(r.denominator == 2 and r.numerator == 1 for r in session.recurrence)
+    assert [e.recording.recording_id for e in session.front_exclusions] == [
+        "absent",
+        "damaged",
+    ]
+    assert run.recordings[0].measurements[0].outcome == 300
+    assert run.recordings[0].membership == ()
+
+
+def test_cancel_before_aggregation_retains_recording_fronts(tmp_path):
+    flag = Event()
+
+    def cancel(event):
+        if event.stage == "aggregate":
+            flag.set()
+
+    run = analyze(
+        registry_fixture(tmp_path),
+        catalog(),
+        KEYS,
+        pareto=PARETO,
+        recordings=["first", "second"],
+        progress=cancel,
+        cancel=flag,
+    )
+    assert run.stopped_at.stage == "aggregate"
+    assert run.objects is None
+    assert [[point.on_front for point in r.membership] for r in run.recordings] == [
+        [False, True],
+        [True, False],
+    ]
