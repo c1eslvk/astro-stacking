@@ -61,4 +61,18 @@ For TIFF geometry and stored ROI verification, call `inspect_recording_inputs(re
 
 For single-recording or batch measurement, call `analyze` from `astronomical_frame_selection.workflow` with the registry path, metric catalog and selected implementations. See the [M05 workflow contract](docs/DATA_FORMATS.md#recording-and-batch-results-m05) for selection, progress, cancellation and result fields.
 
+To save the same analysis and reopen its evidence, use the Python API with the metric catalog and selections supplied to `analyze`.
+
+```python
+from astronomical_frame_selection.runs import analyze_and_save, read_run
+
+directory = analyze_and_save(
+    registry_path, catalog, selections, pareto=pareto, output_root=Path("results")
+)
+saved = read_run(directory)
+print(saved["status"], saved["artifacts"])
+```
+
+The [saved-run contract](docs/DATA_FORMATS.md#saved-run-format-1-m07) describes the JSON snapshot, CSV tables, figures and cancellation behavior. Scientific metric settings await the pilot.
+
 Keep raw research files in an ignored location such as `data/raw/` and generated experiment results in `results/`. Use these locations for large images in formats such as PNG that Git does not ignore by extension.

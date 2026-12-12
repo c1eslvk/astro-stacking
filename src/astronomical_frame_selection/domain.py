@@ -183,6 +183,7 @@ class Registry:
     expected_percentages: dict[DatasetRole, tuple[int | Decimal, ...]]
     objects: tuple[RegistryObject, ...]
     study_metadata: dict[str, object]
+    sha256: str | None = None
 
 
 @dataclass(frozen=True)

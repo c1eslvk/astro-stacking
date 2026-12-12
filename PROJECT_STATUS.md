@@ -5,7 +5,7 @@ Updated 12 December 2026.
 | Area | Status |
 |---|---|
 | Thesis synchronization | Initial English drafts cover Chapters 1–5. Chapter 6 documents the repository and test-discovery baseline. Chapters 7–9 await experimental evidence. |
-| Application | M01–M06 are complete. The author approved the verified M06 descriptive and Pareto summaries on 12 December 2026. |
+| Application | M01–M07 are complete. The author approved the corrected M07 implementation on 12 December 2026. |
 | Pilot and main study | Both remain pending. The pilot will inform final processing settings, metric choices, region rules and repeatability conventions before main analysis. |
 | Title | The approved experiment varies one retained frame percentage under one fixed selection method. The working title still refers to multiple methods and parameters. Final wording remains with the author and supervisor (O01). |
 
@@ -68,3 +68,24 @@ Verification used synthetic TIFFs and test metrics. Representative observations,
 The [scientific cases](tests/test_summaries.py) and [workflow cases](tests/test_workflow.py) cover unequal sessions, separate pilot data, auxiliary exclusions, multi-ROI omissions, exact ties, adjacent floating-point values, missing criteria and zero denominators. In the hand-worked case, the median paired change was +1 ADU for a three-recording session and +10 ADU for a four-recording session. Both sessions retain their own contributions. Review reproduced and corrected three ways inconsistent inputs could enter the standalone front calculation and a recurrence numerator that could count retained membership from an excluded recording.
 
 The evidence is synthetic. Dispersion, near-zero handling, cross-session agreement, scientific metric selection and multi-ROI aggregation remain open for the pilot.
+
+## M07 · Saved runs, diagnostics and exports
+
+**Verified and approved by the author** on 12 December 2026 in the working tree based on `f4c5d6a`. The [saved-run API](src/astronomical_frame_selection/runs.py) persists the shared workflow's resolved inputs, provenance, outcomes and diagnostics. [Format 1](docs/DATA_FORMATS.md#saved-run-format-1-m07) includes six long-form CSVs, paired PNG and vector PDF figures, a log and a final JSON manifest. Historical reads use saved evidence independently of current inputs.
+
+On Windows with CPython 3.12.0, pytest 9.2.0 and Matplotlib 3.11.2, all 215 tests passed in the checkout and all 215 passed with isolated Python in a fresh environment using the wheel built from the source distribution and locked dependencies. The installed module resolved to site-packages. Wheel SHA-256 `fccf526ce31225060176ed804c89b0ac2127d6b2b682983c7b2558db4f0dfc6c`. Locked sync, lockfile consistency, Ruff lint and formatting passed.
+
+The [initial eight M07 cases](tests/test_runs.py) use synthetic TIFFs and test metrics. They check historical reopening after registry and image changes, exact fractions, unavailable outcomes, zero denominators, interrupted analysis and export, failed publication, previous-run preservation and fatal diagnostics. An injected writer failure exposed loss of the log during exception cleanup. The corrected path retained the traceback and the completed measurements CSV. Representative Pareto and session PNGs were inspected. Pilot validation and resource measurements remain pending.
+
+### M07 corrective verification · 12 December 2026
+
+The [regression suite](tests/test_runs.py) reproduced all four review findings in 11 failing cases before correction. A further case checks a failure on the final log message. The 20 M07 cases are part of the full 227-test suite.
+
+| Finding | Verified outcome |
+|---|---|
+| Suppressed diagnostic writes | Injected start and finish write failures propagated with logging exceptions suppressed. Both manifests recorded failure and omitted the log. A late failure retained all six completed CSVs. |
+| Incomplete historical manifests | A skeletal completed record and five damaged snapshots were rejected. A valid empty registry remained readable. All nine earlier synthetic manifests reopened (one complete, five cancelled and three failed). |
+| Git provenance | A temporary local clone with a custom output root reported a clean first invocation and detected existing untracked outputs on the second. |
+| Plotting limits | PNG and PDF rendering retained separate ordered points for an integer of $10^{400}$ versus 1, opposite signs at $10^{308}$ and adjacent integers at $2^{53}$. A synthetic Pareto PNG with both extreme axes was visually checked. |
+
+On Windows with CPython 3.12.0, pytest 9.2.0 and Matplotlib 3.11.2, **227 tests passed with zero skips** in the checkout and **227 passed with zero skips** outside it using isolated Python and a fresh installation from a wheel built from the source distribution. The installed run module resolved to site-packages. Locked sync and export, lockfile consistency, Ruff lint and formatting passed. Corrected wheel SHA-256 `94b4f01fa07432f61cc0b27df063730c536cba86c3bc706d2513c3344d2f3bbf`. Lockfile SHA-256 `c0753e6d14ae5e63c99bb6e1ee42a09f08cd2fe297ee9ca212ebdd63a5f38872`. These checks concern synthetic inputs and software behavior.

@@ -41,7 +41,7 @@ Keep the domain independent of serialization, validator libraries, and interface
 
 ## Technologies
 
-Python 3.12, NumPy for pixel arrays and numerical operations, `tifffile` for header inspection and exact decoding, `argparse` for the CLI, PySide6 with Qt Widgets for the GUI, and standard-library `logging` for diagnostics. Keep pytest and Ruff as development tools and use uv for environment resolution. Add scientific libraries when a concrete candidate calculation needs them. Plotting must support PNG and vector PDF. The plotting library and any schema validator remain implementation choices.
+Python 3.12, NumPy for pixel arrays and numerical operations, `tifffile` for header inspection and exact decoding, `argparse` for the CLI, PySide6 with Qt Widgets for the GUI, and standard-library `logging` for diagnostics. Keep pytest and Ruff as development tools and use uv for environment resolution. Add scientific libraries when a concrete candidate calculation needs them. M07 uses Matplotlib to render PNG and vector PDF from one figure without a GUI. [Saved runs](DATA_FORMATS.md#saved-run-format-1-m07) use the shared workflow and standard-library JSON and CSV writers.
 
 ## Registry, images, and ROI
 

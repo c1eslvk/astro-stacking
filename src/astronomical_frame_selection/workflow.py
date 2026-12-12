@@ -1,7 +1,7 @@
 """Shared sequential workflow for a registry selection. All results are in memory."""
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import Event
 
@@ -146,6 +146,17 @@ def analyze(
     cancel: Event | None = None,
 ) -> RunResult:
     """Read settings once. A missing recording selector selects the whole registry."""
+    settings, selected = prepare_run(path, catalog, selections, recordings, pareto)
+    return execute_run(settings, selected, [], progress, cancel)
+
+
+def prepare_run(
+    path: Path,
+    catalog: MetricCatalog,
+    selections: Mapping[str, Parameters],
+    recordings: str | RecordingId | Sequence[str | RecordingId] | None,
+    pareto: ParetoInputs | None,
+) -> tuple[RunSettings, tuple[RegistryRecording, ...]]:
     registry = read_registry(path)
     selected = _select(registry, recordings)
     metrics = catalog.resolve(selections)
@@ -164,7 +175,18 @@ def analyze(
                     f"Pareto {outcome} requires a selected {outcome} metric on {purpose.value} regions, got {key!r}"
                 )
     settings = RunSettings(registry, tuple(r.id for r in selected), metrics, pareto)
-    results = []
+    return settings, selected
+
+
+def execute_run(
+    settings: RunSettings,
+    selected: tuple[RegistryRecording, ...],
+    results: list[RecordingResult],
+    progress: Callable[[Progress], None] | None,
+    cancel: Event | None,
+) -> RunResult:
+    """Keep finished work in results even when a caller must handle a fatal error."""
+    registry, metrics, pareto = settings.registry, settings.metrics, settings.pareto
 
     def checkpoint(event: Progress) -> None:
         if progress is not None:
@@ -207,11 +229,17 @@ def analyze(
                 _measure(item, inspection, metrics, checkpoint, measured, findings)
             checkpoint(Progress("compare", recording.id, index, len(selected)))
         except _Cancelled as stop:
+            interrupted = stop.checkpoint
+        else:
+            interrupted = None
+        finally:
+            # Preserve finished measurements if comparison or a metric raises.
+            values = tuple(measured)
             results.append(
                 RecordingResult(
                     inspection,
                     tuple(findings),
-                    tuple(measured),
+                    values,
                     recording=recording.id,
                     role=recording.role,
                     comparisons=(),
@@ -219,34 +247,28 @@ def analyze(
                     membership=(),
                 )
             )
-            return RunResult(settings, tuple(results), stop.checkpoint)
-        values = tuple(measured)
+        if interrupted is not None:
+            return RunResult(settings, tuple(results), interrupted)
         comparisons = compare_recording(recording, values, inspection.verified)
         eligibility = recording_eligibility(
             recording, tuple(findings), values, comparisons, pareto
         )
-        results.append(
-            RecordingResult(
-                inspection,
-                tuple(findings),
-                values,
-                recording=recording.id,
-                role=recording.role,
-                comparisons=comparisons,
-                eligibility=eligibility,
-                membership=recording_front(
-                    recording.id,
-                    comparisons,
-                    pareto,
-                    registry.expected_percentages[recording.role],
-                )
-                if pareto
-                and any(
-                    e.purpose == AnalysisPurpose.FULL_PARETO_FRONT and e.eligible
-                    for e in eligibility
-                )
-                else (),
+        results[-1] = replace(
+            results[-1],
+            comparisons=comparisons,
+            eligibility=eligibility,
+            membership=recording_front(
+                recording.id,
+                comparisons,
+                pareto,
+                registry.expected_percentages[recording.role],
             )
+            if pareto
+            and any(
+                e.purpose == AnalysisPurpose.FULL_PARETO_FRONT and e.eligible
+                for e in eligibility
+            )
+            else (),
         )
     try:
         checkpoint(Progress("aggregate", None, len(results), len(selected)))

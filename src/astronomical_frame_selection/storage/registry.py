@@ -1,8 +1,10 @@
 """Read a version-1 experiment registry and inspect registered stack variants."""
 
+import hashlib
 import json
 from collections import defaultdict
 from collections.abc import Iterator
+from dataclasses import replace
 from decimal import Decimal, InvalidOperation
 from math import isfinite
 from os.path import abspath
@@ -301,13 +303,16 @@ def read_registry(path: Path) -> Registry:
     """Read registry data only. Errors include the input filename."""
     path = Path(path).absolute()
     try:
+        content = path.read_bytes()
         root = json.loads(
-            path.read_text(encoding="utf-8"),
+            content.decode("utf-8"),
             object_pairs_hook=_unique_fields,
             parse_constant=_decimal_token,
             parse_float=_decimal_token,
         )
-        return _parse(_object(root, "$"), path)
+        return replace(
+            _parse(_object(root, "$"), path), sha256=hashlib.sha256(content).hexdigest()
+        )
     except (OSError, ValueError, RecursionError) as error:
         raise RegistryError(f"{path}: {error}") from error
 

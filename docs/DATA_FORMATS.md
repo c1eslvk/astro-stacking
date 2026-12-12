@@ -163,7 +163,7 @@ Create a unique run directory under the selected output root, normally `results/
 
 **Run JSON.** Include run identity and termination status, selected scope and other invocation choices, the registry hash, resolved settings, applicable input and stack IDs and paths, hashes of measured TIFFs, saved ROI and verification, validation findings, and the file inventory. Record application version, source commit and worktree state when available, Python and relevant installed dependency versions, OS and architecture, lockfile SHA-256 when available, elapsed time, and stochastic generator, seed and parameters when used. Record where a partial run stopped and the outcomes and artifacts available to consumers. The schema must let the GUI reopen a historical CLI or GUI run using saved results and context after registry changes.
 
-**Long-form CSVs.** The following table specifies logical datasets. Exact filenames and column names remain open. Every table carries its applicable object, session, recording, stack, metric, percentage, role, and configuration identifiers and units where relevant.
+**Long-form CSVs.** The following table specifies logical datasets. Every table carries its applicable object, session, recording, stack, metric, percentage, role, and configuration identifiers and units where relevant.
 
 | Logical dataset | Row and payload |
 | --- | --- |
@@ -175,3 +175,30 @@ Create a unique run directory under the selected output root, normally `results/
 | Object summaries | Session-level evidence for an object and approved across-session summaries, with contributing counts and units. |
 
 Write an empty numeric CSV field for unavailable values with status and reason. Write valid zero numerically and use round-trippable precision for other values. Use standard JSON representations for absence and finite numbers, with explicit status and reason rather than non-finite numeric literals. Keep scientific exclusions visible. Generate PNG and vector PDF from the same structured results with units, labels, and applicable counts. See [architecture](ARCHITECTURE.md#background-work-and-operational-errors) for publication and cancellation behavior.
+
+### Saved run format 1 (M07)
+
+[`runs.analyze_and_save`](../src/astronomical_frame_selection/runs.py) accepts the same analysis inputs as `workflow.analyze`, plus `output_root` and optional JSON-compatible `stochastic` metadata. When using randomness, supply the generator identity, seed and effective parameters. A UTC timestamp and UUID identify each directory. The caller receives the directory on completion or cancellation. Fatal errors propagate with a directory note when the run can be recorded.
+
+Open the directory with `read_run(directory)`. The returned dictionary comes from `run.json` alone. Check `format_version`, `status` (complete, cancelled or failed), `stopped_at`, `batch_summarized` when available and `artifacts` before using results. The inventory includes successfully published exports and the closed log. The manifest itself is published last. A directory without a manifest has no finalized status.
+
+The reader rejects malformed format-1 records with `ValueError`. It checks run identity, status, inventory structure, table names, required columns, row run IDs and outcome availability. Completed and cancelled runs also require a registry digest, resolved metrics, runtime provenance, selection and inspection records, and a published log. A completed run requires the full selected scope, completed aggregation and all six CSV names in its inventory. A valid empty registry can yield six empty tables. Cancellation requires a checkpoint. Only export cancellation can retain batch summaries. Early failures can precede configuration, tables or log creation. These checks use the manifest alone. They do not authenticate the file or verify files on disk.
+
+The parsed registry under `settings.registry` includes the SHA-256 of the bytes parsed. The selected scoped IDs, effective metric definitions and Pareto selection accompany it. Each inspected recording in `recordings` links findings and saved review scope to header hashes. A header can precede a decode failure. Only produced measurement rows indicate that measurement reached that stack. The environment records package versions, Python, platform, architecture and available checkout information. Git state is sampled before creating the output directory or opening the log. This includes pre-existing untracked files visible to Git. An installed wheel can have null Git and lockfile fields.
+
+The [column definitions](../src/astronomical_frame_selection/reporting/tables.py) also name the six arrays under `tables`. Each array has a corresponding UTF-8 CSV on successful completion.
+
+| File | Interpretation |
+|---|---|
+| `measurements.csv` | Absolute outcomes. Join configuration by run and metric ID. |
+| `comparisons.csv` | Signed changes. Match the reference stack within the same recording, metric, region and aggregation rule. |
+| `eligibility.csv` | One decision per assessed recording and purpose, with structured exclusions. |
+| `pareto.csv` | Criterion values, units, region IDs and front membership per tested stack of eligible recordings. |
+| `sessions.csv` | Median changes with contributor counts, or recurrence with numerator and eligible denominator in `count`. |
+| `objects.csv` | Individual session rows with object and role totals for sessions and selected recordings. |
+
+JSON represents decimal percentages as exact strings when parsed as decimals. Fractional midpoints and recurrence ratios use integer `numerator` and `denominator` fields, with exact fraction text in CSV. Read these fields as fractions before numerical use. Contributor and exclusion lists in CSV contain JSON. A missing numeric outcome has a null JSON value, blank CSV value and an explicit reason. A measured zero has available status.
+
+[Matplotlib figures](../src/astronomical_frame_selection/reporting/figures.py) use the same rows for each numbered PNG and vector PDF pair. Recording panels show absolute values, changes and available fronts. Session panels show medians and recurrence separately for each object and role. Ordinary plots use linear floating-point coordinates. An axis switches to explicitly labeled ordered positions when a nonzero magnitude falls outside $[10^{-100},10^{100}]$ or adjacent display values differ by at most $10^{-12}$ times the larger absolute magnitude. These display bounds leave room for tick calculations and avoid merging close coordinates. Equal values share a position. Equal spacing on an ordered axis conveys rank only. Long tick labels use an index and approximate scientific notation. Numerical comparisons and Pareto membership use the original values, which remain available in the tables.
+
+Cancellation during analysis retains finished rows in JSON and omits batch summaries and exports. After aggregation, the export checkpoint counts completed files out of the six tables and two files per figure. Cancellation here retains computed summaries and only the published files. The diagnostic log records findings, omissions, exclusions, termination and fatal tracebacks. A required export failure marks the run failed. A diagnostic write or publication error also fails the run, even if the logging library suppresses the exception. An incomplete log is excluded from the inventory. The manifest retains completed exports and the error when it can be written. A failure writing the manifest itself propagates to the caller.
