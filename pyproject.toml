@@ -11,6 +11,14 @@ dependencies = [
 [project.scripts]
 afs = "astronomical_frame_selection.cli:main"
 
+[project.gui-scripts]
+afs-gui = "astronomical_frame_selection.gui:main"
+
+[project.optional-dependencies]
+gui = [
+    "pyside6>=6.12.1",
+]
+
 [dependency-groups]
 dev = [
     "pytest",
@@ -23,6 +31,7 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 addopts = "--strict-config --strict-markers"
+markers = ["gui: desktop interaction tests requiring the gui extra"]
 
 [tool.ruff]
 target-version = "py312"

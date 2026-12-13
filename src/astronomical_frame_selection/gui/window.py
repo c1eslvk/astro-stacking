@@ -1,0 +1,468 @@
+"""Desktop review of a single registry and recording at a time."""
+
+from functools import partial
+from pathlib import Path
+
+from PySide6.QtCore import QPointF, QSignalBlocker, Qt
+from PySide6.QtGui import QCloseEvent
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDoubleSpinBox,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QSplitter,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..domain import (
+    Finding,
+    RecordingId,
+    Registry,
+    RegistryRecording,
+    RegistryStack,
+    RoiSelection,
+    StackId,
+    VariantFinding,
+)
+from ..storage.inspection import RecordingInspection, inspect_recording_inputs
+from ..storage.registry import read_registry, resolve_scope
+from ..storage.roi import clear_roi, save_roi
+from ..storage.tiff import StackReadError, decode_tiff
+from .editor import Editor
+from .preview import Camera, Preview
+
+
+def stack_label(stack: RegistryStack) -> str:
+    return f"{stack.retained_percent}%  ·  {stack.id.stack_id}"
+
+
+def finding_label(finding: Finding | VariantFinding) -> str:
+    scope = ""
+    if isinstance(finding, VariantFinding):
+        scope = ", ".join(s.id.stack_id for s in finding.sources)
+    elif isinstance(finding.subject, StackId):
+        scope = finding.subject.stack_id
+    prefix = f"{scope} · " if scope else ""
+    return f"{prefix}{finding.reason.code} — {finding.reason.explanation}"
+
+
+class ReviewWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("Stack review")
+        self.resize(1250, 780)
+        self.registry: Registry | None = None
+        self.record: RegistryRecording | None = None
+        self.check: RecordingInspection | None = None
+        self.dirty = False
+        self.seen: dict[str, str] = {}
+        self.camera = Camera()
+        self.needs_fit = True
+        self.editor = Editor()
+        self.basis = QComboBox()
+        self.basis.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.tree = QTreeWidget()
+        self.tree.setHeaderLabel("Experiment")
+        self.tree.setHorizontalScrollMode(QTreeWidget.ScrollMode.ScrollPerPixel)
+        self.tree.header().setStretchLastSection(False)
+        self.tree.header().setSectionResizeMode(
+            0, self.tree.header().ResizeMode.ResizeToContents
+        )
+        self.compare = QCheckBox("Compare")
+        self.gain = QDoubleSpinBox()
+        self.gain.setRange(0.01, 256)
+        self.gain.setValue(1)
+        self.gain.setSingleStep(0.25)
+        self.gain.setPrefix("Gain  ×")
+        self.scale = QLabel("100%")
+        self.panes = [Preview(self.camera), Preview(self.camera)]
+        self.choices = [QComboBox(), QComboBox()]
+        self.findings = QPlainTextEdit()
+        self.findings.setReadOnly(True)
+        self.findings.setMaximumHeight(110)
+        self.state = QLabel()
+        self.state.setWordWrap(True)
+        self.save_button = QPushButton("Save pending")
+        self.verify_button = QPushButton("Verify and save…")
+        self.verify_button.setStyleSheet(
+            "QPushButton:enabled { background: #12645c; color: white; padding: 7px; border-radius: 3px; }"
+        )
+        splitter = QSplitter()
+        self.setCentralWidget(splitter)
+        left, middle, right = QWidget(), QWidget(), QWidget()
+        for panel in (left, middle, right):
+            splitter.addWidget(panel)
+        splitter.setChildrenCollapsible(False)
+        nav = QVBoxLayout(left)
+        open_button = QPushButton("Open registry…")
+        open_button.clicked.connect(self.choose_file)
+        nav.addWidget(open_button)
+        nav.addWidget(self.tree)
+        center = QVBoxLayout(middle)
+        tools = QHBoxLayout()
+        fit = QPushButton("Fit")
+        fit.clicked.connect(self.fit)
+        actual = QPushButton("1:1")
+        actual.clicked.connect(self.actual_size)
+        for widget in (self.compare, fit, actual, self.scale, self.gain):
+            tools.addWidget(widget)
+        center.addLayout(tools)
+        self.views = views = QHBoxLayout()
+        center.addLayout(views, 1)
+        for i, (choice, pane) in enumerate(zip(self.choices, self.panes, strict=True)):
+            column = QVBoxLayout()
+            views.addLayout(column, 1)
+            column.addWidget(choice)
+            column.addWidget(pane, 1)
+            choice.setSizeAdjustPolicy(
+                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            )
+            choice.currentIndexChanged.connect(lambda _, index=i: self.load_pane(index))
+            pane.changed.connect(self.redraw)
+            pane.rectangle.connect(partial(self.add_rectangle, i))
+            pane.displayed.connect(partial(self.displayed, i))
+        center.addWidget(
+            QLabel("Wheel to zoom   ·   Right drag to pan   ·   Left drag to add ROI")
+        )
+        center.addWidget(QLabel("Recording checks on load"))
+        center.addWidget(self.findings)
+        edit = QVBoxLayout(right)
+        edit.addWidget(QLabel("ROI basis"))
+        edit.addWidget(self.basis)
+        edit.addWidget(QLabel("Regions   /   source pixels"))
+        edit.addWidget(self.editor)
+        edit.addStretch()
+        edit.addWidget(self.state)
+        edit.addWidget(self.save_button)
+        edit.addWidget(self.verify_button)
+        splitter.setSizes([210, 750, 290])
+        self.editor.edited.connect(self.edited)
+        self.editor.highlight.connect(self.redraw)
+        self.basis.currentIndexChanged.connect(self.edited)
+        self.gain.valueChanged.connect(self.adjust_gain)
+        self.compare.toggled.connect(self.toggle)
+        self.tree.currentItemChanged.connect(self.navigate)
+        self.save_button.clicked.connect(lambda: self.save(False))
+        self.verify_button.clicked.connect(self.confirm)
+        self.toggle(False)
+        self.statusBar().showMessage("Open an experiment registry to begin.")
+
+    def discard(self) -> bool:
+        return (
+            not self.dirty
+            or QMessageBox.question(
+                self,
+                "Unsaved regions",
+                "Discard the unsaved ROI changes?",
+                QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel,
+            )
+            == QMessageBox.StandardButton.Discard
+        )
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        if not self.discard():
+            event.ignore()
+
+    def choose_file(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Open experiment", "", "Registry (*.json);;All files (*)"
+        )
+        if path:
+            self.open_registry(Path(path))
+
+    def open_registry(self, path: Path) -> None:
+        try:
+            registry = read_registry(path)
+        except ValueError as error:
+            QMessageBox.warning(self, "Cannot open registry", str(error))
+            return
+        if not self.discard():
+            return
+        self.registry = registry
+        self.setWindowTitle(f"{path.name} — Stack review")
+        self.dirty = False
+        self.tree.clear()
+        self.load_record(None)
+        first = None
+        for obj in registry.objects:
+            parent = QTreeWidgetItem(self.tree, [obj.object_id])
+            for session in obj.sessions:
+                group = QTreeWidgetItem(parent, [session.session_id])
+                for rec in session.recordings:
+                    item = QTreeWidgetItem(group, [rec.id.recording_id])
+                    item.setData(0, Qt.ItemDataRole.UserRole, (rec.id, None))
+                    if first is None:
+                        first = item
+                    for i, stack in enumerate(rec.stacks):
+                        child = QTreeWidgetItem(item, [stack_label(stack)])
+                        child.setData(0, Qt.ItemDataRole.UserRole, (rec.id, i))
+                        child.setToolTip(0, stack.source_path)
+        self.tree.expandToDepth(1)
+        if first is not None:
+            self.tree.setCurrentItem(first)
+        else:
+            self.statusBar().showMessage("No recordings registered.")
+
+    def navigate(
+        self, item: QTreeWidgetItem | None, previous: QTreeWidgetItem | None
+    ) -> None:
+        target = item.data(0, Qt.ItemDataRole.UserRole) if item else None
+        if target is None:
+            return
+        identity, index = target
+        if self.record is None or self.record.id != identity:
+            if not self.discard():
+                with QSignalBlocker(self.tree):
+                    self.tree.setCurrentItem(previous)
+                return
+            self.load_record(identity, index)
+        elif index is not None:
+            self.choices[0].setCurrentIndex(index)
+
+    def load_record(
+        self, identity: RecordingId | None, index: int | None = None
+    ) -> None:
+        self.dirty = False
+        self.seen.clear()
+        self.needs_fit = True
+        self.record = self.check = None
+        for box in [*self.choices, self.basis]:
+            with QSignalBlocker(box):
+                box.clear()
+        for pane in self.panes:
+            pane.display(None, "No stack selected")
+        self.editor.reset([])
+        self.findings.clear()
+        if identity is None:
+            self.refresh()
+            return
+        (rec,) = resolve_scope(self.registry, recording=identity)
+        self.record = rec
+        self.check = inspect_recording_inputs(
+            self.registry, rec, fingerprint_inputs=True
+        )
+        roi = self.check.roi
+        self.editor.reset(list(roi.regions) if roi else [])
+        headers = self.check.headers
+        preferred = next(
+            (h for h in headers if h.stack.retained_percent == 100),
+            next(iter(headers), None),
+        )
+        with QSignalBlocker(self.basis):
+            for h in headers:
+                self.basis.addItem(stack_label(h.stack))
+            desired = (
+                roi.basis_stack_id
+                if roi
+                else preferred.stack.id.stack_id
+                if preferred
+                else None
+            )
+            self.basis.setCurrentIndex(
+                next(
+                    (
+                        i
+                        for i, h in enumerate(headers)
+                        if h.stack.id.stack_id == desired
+                        and (not roi or h.header.size == roi.size)
+                    ),
+                    -1,
+                )
+            )
+            self.basis.setPlaceholderText("Choose available basis")
+        initial = index
+        if initial is None:
+            basis = self.basis.currentIndex()
+            anchor = headers[basis] if basis >= 0 else preferred
+            initial = rec.stacks.index(anchor.stack) if anchor else 0
+        for n, box in enumerate(self.choices):
+            with QSignalBlocker(box):
+                box.addItems([stack_label(s) for s in rec.stacks])
+                box.setCurrentIndex(
+                    (initial + n) % len(rec.stacks) if rec.stacks else -1
+                )
+            self.load_pane(n)
+        self.findings.setPlainText(
+            "\n".join(map(finding_label, self.check.findings))
+            or "No inspection findings."
+        )
+        self.statusBar().showMessage(
+            f"{identity.object_id} / {identity.session_id} / {identity.recording_id}   ·   {rec.role.value}   ·   {self.registry.path}"
+        )
+
+    def toggle(self, enabled: bool) -> None:
+        self.views.setStretch(1, int(enabled))
+        self.choices[1].setVisible(enabled)
+        self.panes[1].setVisible(enabled)
+        self.load_pane(1)
+
+    def load_pane(self, n: int) -> None:
+        pane = self.panes[n]
+        box = self.choices[n]
+        pane.display(None, "No preview available")
+        if box.currentIndex() >= 0 and (n == 0 or self.compare.isChecked()):
+            stack = self.record.stacks[box.currentIndex()]
+            box.setToolTip(stack.source_path)
+            header = next(
+                (h.header for h in self.check.headers if h.stack is stack), None
+            )
+            if header:
+                try:
+                    pane.display(decode_tiff(stack.path, expected_sha256=header.sha256))
+                    if self.needs_fit:
+                        self.fit()
+                        self.needs_fit = False
+                except StackReadError as error:
+                    pane.display(None, error.reason.explanation)
+        self.refresh()
+
+    def add_rectangle(
+        self, index: int, x: int, y: int, width: int, height: int
+    ) -> None:
+        stack = self.record.stacks[self.choices[index].currentIndex()]
+        basis = next(i for i, h in enumerate(self.check.headers) if h.stack is stack)
+        if basis != self.basis.currentIndex():
+            if (
+                self.editor.regions
+                and QMessageBox.question(
+                    self,
+                    "Change ROI basis?",
+                    f"Use {stack_label(stack)} as the basis for all regions and add this rectangle?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                    QMessageBox.StandardButton.Cancel,
+                )
+                != QMessageBox.StandardButton.Yes
+            ):
+                return
+            self.basis.setCurrentIndex(basis)
+        self.editor.add(x, y, width, height)
+
+    def displayed(self, index: int) -> None:
+        stack = self.record.stacks[self.choices[index].currentIndex()]
+        if stack.id.stack_id not in self.seen:
+            header = next(h.header for h in self.check.headers if h.stack is stack)
+            self.seen[stack.id.stack_id] = header.sha256
+            self.update_status()
+
+    def refresh(self) -> None:
+        self.update_status()
+        self.redraw()
+
+    def update_status(self) -> None:
+        active = self.check is not None
+        can_save = (
+            active and bool(self.editor.regions) and self.basis.currentIndex() >= 0
+        )
+        clearing = (
+            active
+            and self.dirty
+            and not self.editor.regions
+            and self.record.roi is not None
+        )
+        self.save_button.setText("Clear saved ROI…" if clearing else "Save pending")
+        self.save_button.setEnabled(can_save or clearing)
+        if active:
+            status = (
+                "Edited · pending"
+                if self.dirty
+                else "Verified on load"
+                if self.check.verified
+                else "Pending review"
+            )
+            self.state.setText(
+                f"{status}\nDisplayed {len(self.seen)} of {len(self.check.headers)} supported stacks\nUse Fit to show all regions."
+            )
+        else:
+            self.state.clear()
+        self.verify_button.setEnabled(
+            can_save and len(self.seen) == len(self.check.headers)
+        )
+
+    def edited(self) -> None:
+        self.seen.clear()
+        self.dirty = bool(self.editor.regions) or self.record.roi is not None
+        self.refresh()
+
+    def redraw(self) -> None:
+        self.scale.setText(f"{100 * self.camera.zoom:.1f}%")
+        for pane in self.panes:
+            pane.regions = self.editor.regions
+            pane.selected = self.editor.rows.currentRow()
+            pane.update()
+
+    def fit(self) -> None:
+        pane = next((p for p in self.panes if p.pixels is not None), None)
+        if pane:
+            w, h = pane.image.width(), pane.image.height()
+            self.camera.center = QPointF(w / 2, h / 2)
+            self.camera.zoom = min(256, 0.96 * min(pane.width() / w, pane.height() / h))
+            self.redraw()
+
+    def actual_size(self) -> None:
+        self.camera.zoom = 1
+        self.redraw()
+
+    def adjust_gain(self, value: float) -> None:
+        self.camera.gain = value
+        for pane in self.panes:
+            pane.render_image()
+
+    def confirm(self) -> None:
+        if (
+            QMessageBox.question(
+                self,
+                "Verify ROI",
+                "Have you checked object position, scale and coverage of every region on all displayed stacks? Save this review for the available subset?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            == QMessageBox.StandardButton.Yes
+        ):
+            self.save(True)
+
+    def save(self, verified: bool) -> None:
+        try:
+            if not self.editor.regions:
+                if (
+                    verified
+                    or QMessageBox.question(
+                        self,
+                        "Clear saved ROI?",
+                        "Remove all saved regions and verification for this recording?",
+                        QMessageBox.StandardButton.Yes
+                        | QMessageBox.StandardButton.Cancel,
+                        QMessageBox.StandardButton.Cancel,
+                    )
+                    != QMessageBox.StandardButton.Yes
+                ):
+                    return
+                self.registry = clear_roi(self.registry, self.record.id)
+            else:
+                basis = self.check.headers[self.basis.currentIndex()]
+                selection = RoiSelection(
+                    basis.stack.id.stack_id,
+                    basis.header.size,
+                    tuple(self.editor.regions),
+                )
+                self.registry = save_roi(
+                    self.registry,
+                    self.record.id,
+                    selection,
+                    reviewed=self.seen if verified else None,
+                )
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, "Cannot save ROI", str(error))
+            return
+        self.load_record(self.record.id, self.choices[0].currentIndex())

@@ -41,6 +41,26 @@ uv run pytest
 
 Run `uv run ruff format .` to apply formatting.
 
+## Desktop stack review
+
+Install the optional desktop dependencies and open a version-1 JSON registry. Omit the path to choose a file in the window.
+
+```powershell
+uv sync --locked --extra gui
+uv run --no-sync afs-gui path/to/experiment.json
+uv run --no-sync pytest -m gui
+```
+
+1. Select a recording or stack in the experiment tree. Check the findings and ROI basis. The initial basis for a new selection defaults to a supported 100% stack when available. Choose an available alternative for an incomplete set.
+2. Enable **Compare** and choose the stacks above the previews. Both panes share zoom, center and display gain. Use the wheel to zoom, right drag to pan and **Fit** to recenter.
+3. Left drag adds a detail rectangle. The first rectangle sets the basis to the stack you drew on. If you draw on another stack later, confirm the change of basis for the whole selection or cancel the new rectangle. Select a row to change its purpose or integer coordinates. Cyan marks detail, amber marks on-object noise and magenta marks background noise.
+4. **Save pending** writes the selection and clears its prior verification. To delete a saved selection, remove every region, choose **Clear saved ROI** and confirm. Cancelling leaves the file unchanged.
+5. To verify, bring all current rectangles into view together on each supported stack. Use **Fit** if the displayed count stops advancing. Check object position, scale and coverage, then confirm **Verify and save**. Editing the selection or changing its basis restarts the display count.
+
+All three save actions update the registry in place. Keep other editors closed while saving. TIFFs remain read-only.
+
+See the [review contract](docs/DATA_FORMATS.md#tiff-and-roi) for invalidation and subset rules. M09 covers stack review. Use the CLI for analysis until M10.
+
 ## Command line
 
 The core installation provides `afs`. From the project root, run these commands against your [version-1 registry](docs/DATA_FORMATS.md#implemented-version-1). Replace the example paths and identifiers with those in your study.

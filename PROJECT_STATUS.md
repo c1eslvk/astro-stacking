@@ -1,11 +1,11 @@
 # Project status
 
-Updated 12 December 2026.
+Updated 13 December 2026.
 
 | Area | Status |
 |---|---|
 | Thesis synchronization | Initial English drafts cover Chapters 1–5. Chapter 6 documents the repository and test-discovery baseline. Chapters 7–9 await experimental evidence. |
-| Application | M01–M08 are complete. The author approved the corrected M08 implementation on 12 December 2026. |
+| Application | M01–M08 approved through `fab3a02`. The author approved M09 on 13 December 2026 after verification of all five corrections. |
 | Pilot and main study | Both remain pending. The pilot will inform final processing settings, metric choices, region rules and repeatability conventions before main analysis. |
 | Title | The approved experiment varies one retained frame percentage under one fixed selection method. The working title still refers to multiple methods and parameters. Final wording remains with the author and supervisor (O01). |
 
@@ -109,3 +109,27 @@ Seven new [launcher regressions](tests/test_cli.py) reproduced all three review 
 | Option-like identifiers | Both commands resolved `moon s -east` despite a duplicate local ID in another session. Literal selection also distinguished IDs named `--all`, `--help` and `--recording` from command options. |
 
 On Windows with CPython 3.12.0 and pytest 9.2.0, **250 tests passed with zero skips** in the checkout and **250 passed with zero skips** against a fresh installation outside the checkout using isolated Python. The corrected wheel was built from the source distribution. Before installing development dependencies, both commands ran without PySide6 or pytest. The installed CLI imported from site-packages, and the synthetic run returned the expected −399 ADU change under a Unicode output root. Locked sync, lockfile consistency, core and development exports, Ruff lint and formatting passed. Corrected wheel SHA-256 `06fc2db53777f1a8054bf270d1b7e6770c65ed629c8131eb1610350898188c4d`. Lockfile SHA-256 `c0753e6d14ae5e63c99bb6e1ee42a09f08cd2fe297ee9ca212ebdd63a5f38872`.
+
+## M09 · Desktop stack review and ROI
+
+**Implemented against `fab3a02` and approved by the author on 13 December 2026.** The optional [desktop interface](README.md#desktop-stack-review) supports registry navigation, linked previews and source-coordinate rectangle editing. The [ROI writer](src/astronomical_frame_selection/storage/roi.py) distinguishes pending selections from confirmed manual review and protects unrelated registry content.
+
+**Verification.** On Windows with CPython 3.12.0, PySide6 6.12.1 and pytest 9.2.0, **262 tests passed with zero skips** in the checkout and **262 passed with zero skips** against the installed wheel outside the checkout. The isolated suite used the copied tests and project pytest configuration. All 12 new tests used synthetic inputs. Four Qt tests exercised preview lifetime, display gain and sample preservation, zoom, pan, drawing, stack changes, confirmation, navigation and save errors. Eight storage cases covered scoped JSON edits, exact decimal tokens, failed publication, missing or changed review evidence, stale registries, invalid bounds, conflicts and restoration of the reference.
+
+uv built the wheel from the source distribution. The core install validated and analyzed synthetic data without Qt or pytest, reproducing the expected −399 ADU diagnostic change. With the GUI extra and no development tools, the installed GUI entry point opened the fixture and rendered a preview offscreen. The Windows launcher was present. A separate hidden native Qt render checked layout. Locked sync, lockfile consistency, dependency exports and Ruff lint and formatting passed. Wheel SHA-256 `02a45dc1e194e78a2d12b5619aca27508c5b808fc80f73c017dbf6307300b735`. Lockfile SHA-256 `84265e96981c5d7c223b9bfde39ecc9f44b65274f8c9675942f843965d04f17d`.
+
+Recording inspection and preview loading are synchronous. Real-data responsiveness, operator assessment of lunar regions and scientific metric validation remain untested. M10 worker integration and results browsing have not begun.
+
+### M09 corrective verification · 13 December 2026
+
+The [desktop review workflow](README.md#desktop-stack-review) now covers all five findings. The original interaction scenarios passed on a synthetic 4 × 2 RGB16 fixture.
+
+| Finding | Checked behavior |
+| --- | --- |
+| F01 | Switching stacks with the image outside the viewport left verification disabled. Fit brought the regions into view and the operator still had to confirm. |
+| F02 | Drawing the first rectangle on the 25% preview saved that basis despite the available 100% stack. Adding a rectangle on another basis requires confirmation. |
+| F03 | Zooming between press and release preserved the intended origin (0, 0), width 3 and height 2 in source pixels. |
+| F04 | Confirmed clearing removed the selection and verification together. Cancellation and a stale registry left the file unchanged. |
+| F05 | Hiding the comparison pane restored the single preview width and released the inactive image. |
+
+On Windows with CPython 3.12.0 and PySide6 6.12.1, **267 tests passed with zero skips** in the checkout and **267 passed with zero skips** outside it using isolated Python and the wheel built from the source distribution. The suite includes eight [Qt tests](tests/test_gui.py) and nine [ROI persistence cases](tests/test_roi_save.py). The core CLI ran without Qt or pytest and reproduced the synthetic −399 ADU diagnostic change. The installed GUI entry point displayed the synthetic fixture offscreen without pytest. Locked sync, lockfile consistency, dependency exports, Ruff lint and formatting passed. Corrected wheel SHA-256 `6d9af7e7ccd4fbdd366faabe7cbbca00d3b7ae0a4eae96746be52ad87064eb09`. The lockfile digest is unchanged.

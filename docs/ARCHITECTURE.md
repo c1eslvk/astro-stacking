@@ -89,7 +89,9 @@ afs analyze --registry experiment.json --recording saturn-pilot-01
 afs analyze --registry experiment.json --all --output-root results
 ```
 
-**Desktop.** Use one main window with object → session → recording → stack navigation. The review-and-measure area shows findings, offers single and linked side-by-side views, supports ROI edits and explicit saving and verification, and launches validation or analysis. Qt Graphics View is the recommended starting point for scene-to-image mapping and interactive overlays. Comparison panes share magnification, the source-pixel position at their center, and display adjustments. Load only active preview images and keep display buffers separate from measurement pixels. The results area opens CLI or GUI runs by ID and shows the saved run's context, recording curves, session and object summaries, Pareto results, exclusions, and shared exports. Keep selection, viewport, display settings, unsaved edits, and selected run within the GUI.
+**Desktop (M09).** One Qt Widgets window navigates object → session → recording → stack. The [review controls](../README.md#desktop-stack-review) share the recording inspection and TIFF decoder with the engine. Inspection fingerprints supported files for the selected recording. Only active panes decode pixels. Each pane paints a separate RGB8 buffer with per-channel display value `round(min(255, gain × sample / 257))` for unsigned RGB16 input. Both panes use one gain, magnification and source-pixel center. A single Qt transform maps image edges and overlays to each widget. Its inverse maps drag endpoints to the nearest bounded source edges. This keeps the editor and display in the same coordinate system without a separate scene model.
+
+**Planned desktop work (M10).** Launch validation and analysis, open saved runs by ID and show the saved context, recording curves, session and object summaries, Pareto results, exclusions and shared exports. Keep the selected run within the GUI.
 
 ## Background work and operational errors
 
@@ -107,7 +109,7 @@ Record application and runtime versions, relevant installed packages, OS and arc
 
 Maintain one version-controlled `uv.lock`, with core runtime dependencies, a PySide6 GUI extra, and development tools in separate groups. Update dependencies deliberately and verify relevant regressions. Use a versioned source release with locked CLI and desktop installation. Register `afs` as a console entry point and `afs-gui` as a Windows GUI entry point. Verify fresh Windows installations outside the development checkout. A standalone Windows release is conditional on recipient need. If needed, begin with a portable one-folder bundle built from the locked environment and verify the packaged provenance and behavior. Keep the experiment outside the installation.
 
-Use `uv sync --locked --no-dev` for the CLI. The planned desktop installation adds `--extra gui`.
+Use `uv sync --locked --no-dev` for the CLI. The desktop installation adds `--extra gui`.
 
 ## Limits and open decisions
 
