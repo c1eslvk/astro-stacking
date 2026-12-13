@@ -8,6 +8,8 @@ Master’s thesis topic
 
 | Document | Contents |
 | --- | --- |
+| [Windows installation](docs/WINDOWS_INSTALL.md) | Locked CLI and desktop installation from the versioned source ZIP |
+| [Windows release record](docs/WINDOWS_RELEASE.md) | Version 0.1.0 at `0a2c226`, archive checksums, rebuild procedure and fresh-install verification |
 | [Project overview](docs/PROJECT_OVERVIEW.md) | Thesis objectives, scope, limitations, and deliverables |
 | [Requirements](docs/REQUIREMENTS.md) | Application behavior, validation, interfaces, exports, and performance |
 | [Research methodology](docs/RESEARCH_METHODOLOGY.md) | Hypotheses, design, measurement, and analysis |

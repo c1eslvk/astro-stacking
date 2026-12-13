@@ -5,7 +5,7 @@ Updated 13 December 2026.
 | Area | Status |
 |---|---|
 | Thesis synchronization | Initial English drafts cover Chapters 1–5. Chapter 6 documents the repository and test-discovery baseline. Chapters 7–9 await experimental evidence. |
-| Application | M01–M09 approved through `cd6a1b2`. The author approved M10 on 13 December 2026 after verification of all three corrections. |
+| Application | M01–M10 approved through `0a2c226`. The author approved M11 on 13 December 2026 after [corrective verification](#m11-corrective-verification). |
 | Pilot and main study | Both remain pending. The pilot will inform final processing settings, metric choices, region rules and repeatability conventions before main analysis. |
 | Title | The approved experiment varies one retained frame percentage under one fixed selection method. The working title still refers to multiple methods and parameters. Final wording remains with the author and supervisor (O01). |
 
@@ -157,3 +157,25 @@ The release milestone remains pending. These results establish software behavior
 Seven new [desktop regression cases](tests/test_desktop_runs.py) bring the M10 desktop suite to 16. The [publication tests](tests/test_runs.py) also check the export digests of complete and failed runs. The export cancellation test checks that only the published CSV has a digest.
 
 On Windows with CPython 3.12.0 and PySide6 6.12.1, **283 tests passed with zero skips** in the checkout and **283 passed with zero skips** in a fresh installation outside the checkout using isolated Python. uv built the corrected wheel from the source distribution. Before installing development tools, the core CLI ran without Qt and the export hashes matched the files. The installed GUI entry point displayed the CLI figure offscreen and reproduced the synthetic −399 ADU comparison. Locked sync, lockfile consistency, dependency exports and both Ruff checks passed. Corrected wheel SHA-256 `06f78c88d1899933134caff94293946262992d9b81b873d9e4ee432c73961a7d`. The lockfile digest is unchanged.
+
+## M11 · Versioned Windows release
+
+**Verified locally on 13 December 2026.** The [release record](docs/WINDOWS_RELEASE.md) identifies source version 0.1.0 at `0a2c226954228a41ee85f0d561ecddf200893651`, the lockfile, reproducible ZIP digest and two synthetic runs. The [installation guide](docs/WINDOWS_INSTALL.md) documents both locked runtime profiles. The archive and verification outputs remain local.
+
+Separate fresh Windows installations outside the checkout exercised the Qt-free CLI, the native GUI launcher and historical CLI-run browsing from a different working directory. Both interfaces reproduced the expected synthetic −399 ADU diagnostic difference and equivalent tables. A third extraction passed all 283 tests with zero skips and both Ruff checks. The ZIP has no Git metadata, so its release manifest supplies the source revision. Standalone delivery remains conditional under O13. Scientific metric approval and observational performance measurements remain pending.
+
+### Release review
+
+13 December 2026 · Rebuilding the source ZIP reproduced SHA-256 `491508849d2348c25c288a54c0f333fb8513aa71770ffef5e3b4fe4db41b749e`. The archive passed CRC, membership, manifest digest and source blob checks. Both retained snapshots matched the synthetic registry and TIFFs. Independent red-channel means reproduced the whole-image and detail changes. All 20 export checksums matched, and the six corresponding tables agreed after accounting for run IDs.
+
+**M11-F01 · Medium · resolved.** The original [builder](scripts/build_windows_release.py) opened the final ZIP directly in exclusive creation mode. In a separate temporary directory, raising `OSError` on the fourth member write left a readable three-member ZIP at the final path. Its CRC check passed for those members. Retrying raised `FileExistsError`. The verified archive above is complete.
+
+### M11 corrective verification
+
+13 December 2026 · The builder now closes and rereads a temporary ZIP under the destination directory. It verifies the complete ordered member list and every member’s bytes against the intended payload, including the manifest. Windows publishes the verified file by a single rename that refuses an existing destination.
+
+Four of the five [release tool tests](scripts/test_windows_release.py) failed before correction. All five now pass. An interrupted write, missing member or altered member leaves no final ZIP or staging directory and permits immediate retry. A pre-existing archive and a destination created during the build both survive unchanged.
+
+**288 passed in the checkout, 283 passed in a fresh extraction, zero skipped in either suite.** The five builder tests run only in the repository. Locked sync, lock consistency, dependency exports, package checks and both Ruff checks passed. Two corrected builds matched the original verified ZIP byte for byte. The application revision, guide, lock and archive digest are unchanged.
+
+The [corrective release record](docs/WINDOWS_RELEASE.md#corrective-verification) identifies the new CLI and desktop runs. Separate clean installations reproduced the synthetic −399 ADU changes and matching tables. All 20 export digests matched.

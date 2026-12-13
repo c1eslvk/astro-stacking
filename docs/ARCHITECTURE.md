@@ -115,7 +115,7 @@ Record application and runtime versions, relevant installed packages, OS and arc
 
 Maintain one version-controlled `uv.lock`, with core runtime dependencies, a PySide6 GUI extra, and development tools in separate groups. Update dependencies deliberately and verify relevant regressions. Use a versioned source release with locked CLI and desktop installation. Register `afs` as a console entry point and `afs-gui` as a Windows GUI entry point. Verify fresh Windows installations outside the development checkout. A standalone Windows release is conditional on recipient need. If needed, begin with a portable one-folder bundle built from the locked environment and verify the packaged provenance and behavior. Keep the experiment outside the installation.
 
-Use `uv sync --locked --no-dev` for the CLI. The desktop installation adds `--extra gui`.
+Use `uv sync --locked --no-dev` for the CLI. The desktop installation adds `--extra gui`. The [M11 source ZIP](WINDOWS_RELEASE.md) pairs the application revision with the lock and a file manifest. The [installation guide](WINDOWS_INSTALL.md) covers separate environments and retaining the release identity with saved analyses outside a Git checkout.
 
 ## Limits and open decisions
 
