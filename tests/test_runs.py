@@ -52,6 +52,11 @@ def test_historical_exports(tmp_path):
     assert set(data["artifacts"]) == {p.name for p in directory.iterdir()} - {
         "run.json"
     }
+    assert data["export_sha256"] == {
+        name: hashlib.sha256((directory / name).read_bytes()).hexdigest()
+        for name in data["artifacts"]
+        if name != "run.log"
+    }
     for name, saved in data["tables"].items():
         exported = rows(directory, name)
         assert len(exported) == len(saved) > 0
@@ -139,6 +144,7 @@ def test_failed_publication_preserves_history(tmp_path, monkeypatch):
         "measurements.csv",
         "run.log",
     ]
+    assert set(data["export_sha256"]) == {"measurements.csv"}
     assert not (directory / "comparisons.csv").exists() and not list(
         directory.glob("*.part")
     )

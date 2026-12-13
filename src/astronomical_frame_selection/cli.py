@@ -10,13 +10,8 @@ from threading import Event
 from types import FrameType
 from typing import TYPE_CHECKING
 
-from .domain import RecordingId, RegistryStack
-from .storage.registry import (
-    RegistryError,
-    SelectionError,
-    read_registry,
-    resolve_scope,
-)
+from .domain import RecordingId
+from .storage.registry import RegistryError, SelectionError
 
 if TYPE_CHECKING:
     from .workflow import Progress
@@ -106,24 +101,20 @@ def _label(recording: RecordingId) -> str:
 
 
 def _validate(args: argparse.Namespace, cancel: Event) -> int:
-    from .storage.inspection import inspect_recording_inputs
+    from .workflow import validate
 
-    registry = read_registry(args.registry)
-    records = resolve_scope(registry, recording=args.recording, all_recordings=args.all)
-
-    def before_header(stack: RegistryStack, completed: int, total: int) -> None:
-        if cancel.is_set():
-            raise KeyboardInterrupt
+    def report(event: "Progress") -> None:
+        if event.stage == "inspect":
+            print(
+                f"inspect {event.completed + 1}/{event.total} {_label(event.recording)}",
+                file=sys.stderr,
+            )
 
     findings = 0
-    for index, record in enumerate(records, 1):
-        if cancel.is_set():
-            raise KeyboardInterrupt
+    count = 0
+    for record, inspection in validate(args.registry, args.recording, cancel, report):
+        count += 1
         label = _label(record.id)
-        print(f"inspect {index}/{len(records)} {label}", file=sys.stderr)
-        inspection = inspect_recording_inputs(
-            registry, record, before_header=before_header
-        )
         findings += len(inspection.findings)
         print(
             f"{label} [{record.role}] headers={len(inspection.headers)}/{len(record.stacks)} "
@@ -137,7 +128,7 @@ def _validate(args: argparse.Namespace, cancel: Event) -> int:
     if cancel.is_set():
         raise KeyboardInterrupt
     print(
-        f"recordings={len(records)} findings={findings} (registry, TIFF headers, geometry and saved ROI reviews only)"
+        f"recordings={count} findings={findings} (registry, TIFF headers, geometry and saved ROI reviews only)"
     )
     return 0
 
@@ -154,22 +145,14 @@ def _progress(event: "Progress") -> None:
 
 
 def _analyze(args: argparse.Namespace, cancel: Event) -> int:
-    from .analysis.diagnostics import DIAGNOSTICS
-    from .analysis.metrics import MetricCatalog
-    from .runs import analyze_and_save, read_run
+    from .runs import read_run, run_diagnostics
 
     print(
         "Diagnostic red-channel means only. Scientific metrics await pilot approval.",
         file=sys.stderr,
     )
-    directory = analyze_and_save(
-        args.registry,
-        MetricCatalog(DIAGNOSTICS),
-        {metric.implementation_id: {} for metric in DIAGNOSTICS},
-        recordings=args.recording,
-        output_root=args.output_root,
-        progress=_progress,
-        cancel=cancel,
+    directory = run_diagnostics(
+        args.registry, args.recording, args.output_root, _progress, cancel
     )
     run = read_run(directory)
     for record in run["recordings"]:

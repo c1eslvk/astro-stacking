@@ -209,7 +209,13 @@ JSON represents decimal percentages as exact strings when parsed as decimals. Fr
 
 Cancellation during analysis retains finished rows in JSON and omits batch summaries and exports. After aggregation, the export checkpoint counts completed files out of the six tables and two files per figure. Cancellation here retains computed summaries and only the published files. The diagnostic log records findings, omissions, exclusions, termination and fatal tracebacks. A required export failure marks the run failed. A diagnostic write or publication error also fails the run, even if the logging library suppresses the exception. An incomplete log is excluded from the inventory. The manifest retains completed exports and the error when it can be written. A failure writing the manifest itself propagates to the caller.
 
+**Export integrity (M10 corrective pass).** New format-1 snapshots include an optional `export_sha256` object mapping published CSV, PNG and PDF filenames to lowercase SHA-256 digests. The writer hashes each completed temporary file and records its digest only after publication. Cancelled and failed runs retain entries for finished exports. The diagnostic log and manifest are outside this mapping.
+
+The desktop checks the exact bytes it previews or copies. When the mapping is present, a missing or mismatched digest prevents use of that export. The snapshot and unaffected files remain accessible. This detects accidental replacement relative to the stored manifest and provides no authentication of the manifest itself. For older snapshots without the mapping, the browser checks the CSV header, row count and each data row's run ID. A header-only table has no row identity to check. Legacy figures carry a visible warning because their bytes cannot be verified against a stored digest.
+
 ### CLI diagnostics (M08)
+
+The desktop analysis action introduced in M10 uses the same diagnostic selection, parameters and saved-run format. The interface preserves saved values and displays a rational value as a numerator and denominator. For historical runs, the snapshot determines which tables and files are available. An empty table has no saved rows. Consult the termination status, checkpoint and eligibility evidence before interpreting an omission.
 
 The [console entry point](../src/astronomical_frame_selection/cli.py) uses the version-1 reader and recording selector for both commands. Validation reports the number of readable headers relative to registered stacks, whether the saved manual review matches, and the number of findings. A truncated pixel segment can pass header inspection and fail during analysis. Validation leaves the output directory untouched.
 

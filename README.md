@@ -59,7 +59,20 @@ uv run --no-sync pytest -m gui
 
 All three save actions update the registry in place. Keep other editors closed while saving. TIFFs remain read-only.
 
-See the [review contract](docs/DATA_FORMATS.md#tiff-and-roi) for invalidation and subset rules. M09 covers stack review. Use the CLI for analysis until M10.
+See the [review contract](docs/DATA_FORMATS.md#tiff-and-roi) for invalidation and subset rules.
+
+## Desktop execution and results
+
+1. In **Stack review**, select the recording and save or discard any ROI edits. Reopen the registry if it has changed on disk.
+2. In **Validate and analyze**, choose the current recording or all recordings. For a valid empty registry, only **All recordings** is available for execution. **Validate** inspects the registry, TIFF headers, geometry and stored reviews. It leaves the output folder untouched.
+3. Choose an output folder (default `results/` under the working directory) and select **Analyze and save**. The GUI and CLI use the same [diagnostic red-channel means](docs/DATA_FORMATS.md#cli-diagnostics-m08). Scientific metrics and front criteria await pilot approval.
+4. The progress bar refers to the current stage. **Cancel** requests a stop at a checkpoint. Wait for the final status before closing. A cancelled analysis can contain measurements and only some of the exports. **View saved run** opens the finished or cancelled analysis.
+5. To reopen a historical CLI or desktop run, use **Saved runs** even without a registry. Choose **Browse output folder** and select a run ID, or open its `run.json`. Check the status, findings and saved inputs. Select a table and filter by ID, metric or reason. Pareto rows appear only when the saved run includes front membership.
+6. **Figures** shows saved PNG pages. Use **Fit** or **1:1** and drag to pan. Select a published CSV, PNG or PDF below the tabs and copy it to a separate folder. The browser refuses to write into a run directory or overwrite a file.
+
+Changing the registry, recording, ROI, scope or output folder resets the execution status and **View saved run** shortcut. Existing runs remain available under **Saved runs**.
+
+The browser checks new exports against the SHA-256 values in their snapshot before preview or copy. Missing or mismatched files leave the saved tables accessible. Older snapshots have no checksums. The browser checks their CSV headers, row counts and run IDs and flags their figures as unverified.
 
 ## Command line
 

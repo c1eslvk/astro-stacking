@@ -1,0 +1,276 @@
+"""Run shared operations on a single background thread."""
+
+import traceback
+from pathlib import Path
+from threading import Event
+
+from PySide6.QtCore import Qt, QThread, Signal, Slot
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..domain import RecordingId, Registry
+from ..workflow import Progress, validate
+
+
+def label(identity: RecordingId) -> str:
+    return f"{identity.object_id} / {identity.session_id} / {identity.recording_id}"
+
+
+class Operation(QThread):
+    progress = Signal(object)
+    inspected = Signal(str)
+
+    def __init__(
+        self, registry: Registry, recording: RecordingId | None, output: Path | None
+    ) -> None:
+        super().__init__()
+        self.path = registry.path
+        self.digest = registry.sha256
+        self.recording = recording
+        self.output = output
+        self.cancel = Event()
+        self.status = "failed"
+        self.details = ""
+        self.directory: Path | None = None
+
+    def run(self) -> None:
+        try:
+            if self.output is None:
+                self.inspect()
+            else:
+                from ..runs import read_run, run_diagnostics
+
+                self.directory = run_diagnostics(
+                    self.path,
+                    self.recording,
+                    self.output,
+                    self.progress.emit,
+                    self.cancel,
+                    expected_sha256=self.digest,
+                )
+                saved = read_run(self.directory)
+                self.status = saved["status"]
+                diagnostics = saved["diagnostics"]
+                self.details = (
+                    f"{self.directory}\n{saved['elapsed_seconds']:.2f} s"
+                    f"   ·   Findings {diagnostics['findings']}"
+                    f"   ·   Unavailable measurements {diagnostics['unavailable_measurements']}"
+                    f"   ·   Excluded purposes {diagnostics['excluded_purposes']}"
+                )
+                if saved["stopped_at"]:
+                    self.details += f"\nStopped at {saved['stopped_at']}"
+        except Exception:
+            self.status = "failed"
+            self.details = traceback.format_exc()
+
+    def inspect(self) -> None:
+        count = findings = 0
+        for record, check in validate(
+            self.path,
+            self.recording,
+            self.cancel,
+            self.progress.emit,
+            expected_sha256=self.digest,
+        ):
+            count += 1
+            findings += len(check.findings)
+            lines = [
+                f"{label(record.id)}   [{record.role}]   Headers {len(check.headers)}/{len(record.stacks)}   ROI verified {check.verified}"
+            ]
+            for finding in check.findings:
+                lines.append(f"  {finding.reason.code} — {finding.reason.explanation}")
+            self.inspected.emit("\n".join(lines))
+        self.status = "cancelled" if self.cancel.is_set() else "complete"
+        self.details = f"Inspected {count} recordings   ·   {findings} findings   ·   No files written"
+
+
+class RunPanel(QWidget):
+    busy = Signal(bool)
+    open_run = Signal(object)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.job: Operation | None = None
+        self.registry: Registry | None = None
+        self.recording: RecordingId | None = None
+        self.directory: Path | None = None
+        layout = QVBoxLayout(self)
+        self.source = QLabel()
+        self.source.setTextFormat(Qt.TextFormat.PlainText)
+        self.source.setWordWrap(True)
+        layout.addWidget(self.source)
+        self.controls = QWidget()
+        form = QVBoxLayout(self.controls)
+        form.setContentsMargins(0, 0, 0, 0)
+        self.scope = QComboBox()
+        self.scope.addItems(["Current recording", "All recordings"])
+        form.addWidget(self.scope)
+        row = QHBoxLayout()
+        self.root = QLineEdit(str(Path("results").absolute()))
+        browse = QPushButton("Choose output folder…")
+        browse.clicked.connect(self.choose)
+        row.addWidget(self.root)
+        row.addWidget(browse)
+        form.addLayout(row)
+        layout.addWidget(self.controls)
+        note = QLabel(
+            "Validate checks registry entries, TIFF headers, geometry and saved ROI reviews without decoding images. Analyze saves diagnostic red-channel means for stacks and verified detail regions. Scientific metrics await pilot approval."
+        )
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        actions = QHBoxLayout()
+        self.validate_button = QPushButton("Validate")
+        self.analyze_button = QPushButton("Analyze and save")
+        self.stop = QPushButton("Cancel")
+        self.view = QPushButton("View saved run")
+        for button in (self.validate_button, self.analyze_button, self.stop, self.view):
+            actions.addWidget(button)
+        self.validate_button.clicked.connect(lambda: self.start(False))
+        self.analyze_button.clicked.connect(lambda: self.start(True))
+        self.stop.clicked.connect(self.request_cancel)
+        self.view.clicked.connect(lambda: self.open_run.emit(self.directory))
+        self.stop.setEnabled(False)
+        self.view.setEnabled(False)
+        layout.addLayout(actions)
+        self.status = QLabel("Idle")
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
+        self.status.setWordWrap(True)
+        self.bar = QProgressBar()
+        self.bar.setValue(0)
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        layout.addWidget(self.status)
+        layout.addWidget(self.bar)
+        layout.addWidget(self.log, 1)
+        self.scope.currentIndexChanged.connect(self.reset_context)
+        self.root.textChanged.connect(self.reset_context)
+        self.set_source(None, None, False)
+
+    def choose(self) -> None:
+        folder = QFileDialog.getExistingDirectory(
+            self, "Analysis output folder", self.root.text()
+        )
+        if folder:
+            self.root.setText(folder)
+
+    def set_source(
+        self, registry: Registry | None, recording: RecordingId | None, dirty: bool
+    ) -> None:
+        changed = registry is not self.registry or recording != self.recording or dirty
+        self.registry = registry
+        self.recording = recording
+        self.dirty = dirty
+        text = "Open a registry in Stack review."
+        if registry and recording:
+            text = f"{registry.path}\nCurrent recording   ·   {label(recording)}"
+        elif registry:
+            text = f"{registry.path}\nNo recordings. Choose All recordings to process the empty registry."
+        if dirty:
+            text += "\nSave or discard ROI changes before starting."
+        self.source.setText(text)
+        if changed:
+            self.reset_context()
+        else:
+            self.enable_actions()
+
+    @property
+    def ready(self) -> bool:
+        return (
+            self.registry is not None
+            and not self.dirty
+            and (self.scope.currentIndex() == 1 or self.recording is not None)
+        )
+
+    @Slot()
+    def reset_context(self) -> None:
+        if self.job is not None:
+            return
+        self.directory = None
+        self.view.setEnabled(False)
+        self.status.setText("Idle")
+        self.log.clear()
+        self.bar.setRange(0, 100)
+        self.bar.setValue(0)
+        self.enable_actions()
+
+    def enable_actions(self) -> None:
+        self.controls.setEnabled(self.job is None)
+        self.validate_button.setEnabled(self.ready and self.job is None)
+        self.analyze_button.setEnabled(self.ready and self.job is None)
+
+    def start(self, analyze: bool) -> None:
+        if not self.ready or self.job is not None:
+            return
+        if analyze and not self.root.text().strip():
+            self.status.setText("Choose an output folder.")
+            return
+        recording = self.recording if self.scope.currentIndex() == 0 else None
+        output = Path(self.root.text()) if analyze else None
+        self.directory = None
+        self.view.setEnabled(False)
+        job = Operation(self.registry, recording, output)
+        self.job = job
+        job.progress.connect(self.report)
+        job.inspected.connect(self.log.appendPlainText)
+        job.finished.connect(self.finished)
+        self.enable_actions()
+        self.stop.setEnabled(True)
+        self.busy.emit(True)
+        self.status.setText("Starting analysis…" if analyze else "Starting validation…")
+        self.bar.setRange(0, 0)
+        self.log.setPlainText(
+            f"{self.registry.path}\n{label(recording) if recording else 'All recordings'}"
+        )
+        job.start()
+
+    @Slot(object)
+    def report(self, event: Progress) -> None:
+        if self.job is None or self.job.cancel.is_set():
+            return
+        parts = [
+            event.stage.replace("_", " ").capitalize(),
+            f"{event.completed}/{event.total}",
+        ]
+        if event.recording:
+            parts.append(label(event.recording))
+        if event.stack:
+            parts.append(event.stack.stack_id)
+        if event.metric_id:
+            parts.append(event.metric_id)
+        self.status.setText("   ·   ".join(parts))
+        self.bar.setRange(0, max(1, event.total))
+        self.bar.setValue(event.completed)
+
+    def request_cancel(self) -> None:
+        if self.job is not None:
+            self.job.cancel.set()
+            self.stop.setEnabled(False)
+            self.status.setText(
+                "Cancellation requested. Waiting for the next checkpoint…"
+            )
+
+    @Slot()
+    def finished(self) -> None:
+        job = self.job
+        self.job = None
+        self.directory = job.directory
+        self.log.appendPlainText(job.details)
+        action = "Validation" if job.output is None else "Analysis"
+        self.status.setText(f"{action} {job.status}")
+        self.bar.setRange(0, 1)
+        self.bar.setValue(int(job.status == "complete"))
+        self.stop.setEnabled(False)
+        self.view.setEnabled(self.directory is not None)
+        self.enable_actions()
+        self.busy.emit(False)
+        job.deleteLater()

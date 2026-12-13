@@ -5,7 +5,7 @@ Updated 13 December 2026.
 | Area | Status |
 |---|---|
 | Thesis synchronization | Initial English drafts cover Chapters 1–5. Chapter 6 documents the repository and test-discovery baseline. Chapters 7–9 await experimental evidence. |
-| Application | M01–M08 approved through `fab3a02`. The author approved M09 on 13 December 2026 after verification of all five corrections. |
+| Application | M01–M09 approved through `cd6a1b2`. The author approved M10 on 13 December 2026 after verification of all three corrections. |
 | Pilot and main study | Both remain pending. The pilot will inform final processing settings, metric choices, region rules and repeatability conventions before main analysis. |
 | Title | The approved experiment varies one retained frame percentage under one fixed selection method. The working title still refers to multiple methods and parameters. Final wording remains with the author and supervisor (O01). |
 
@@ -133,3 +133,27 @@ The [desktop review workflow](README.md#desktop-stack-review) now covers all fiv
 | F05 | Hiding the comparison pane restored the single preview width and released the inactive image. |
 
 On Windows with CPython 3.12.0 and PySide6 6.12.1, **267 tests passed with zero skips** in the checkout and **267 passed with zero skips** outside it using isolated Python and the wheel built from the source distribution. The suite includes eight [Qt tests](tests/test_gui.py) and nine [ROI persistence cases](tests/test_roi_save.py). The core CLI ran without Qt or pytest and reproduced the synthetic −399 ADU diagnostic change. The installed GUI entry point displayed the synthetic fixture offscreen without pytest. Locked sync, lockfile consistency, dependency exports, Ruff lint and formatting passed. Corrected wheel SHA-256 `6d9af7e7ccd4fbdd366faabe7cbbca00d3b7ae0a4eae96746be52ad87064eb09`. The lockfile digest is unchanged.
+
+## M10 · Desktop execution and results
+
+**Implemented on 13 December 2026 against `cd6a1b2`.** [Desktop execution](README.md#desktop-execution-and-results) runs validation or diagnostic analysis on one Qt worker. The [results browser](src/astronomical_frame_selection/gui/results.py) reopens saved CLI or desktop evidence, including partial runs. It shows findings, selection and provenance, filterable tables, and published figures. Users can copy the existing CSV, PNG and PDF exports.
+
+The [nine new Qt cases](tests/test_desktop_runs.py) use synthetic registries and TIFFs. The batch comparison matched settings, recording evidence and all six tables across the installed CLI and desktop after allowing for distinct run IDs. This includes unavailable outcomes, eligibility reasons and summary exclusions. A separate test with test-only criteria exercised nonempty Pareto rows. Reopening the CLI snapshot after replacing the registry and removing a TIFF preserved the saved results.
+
+During controlled inspection and decode delays, the Qt event loop handled a timer and cancellation while blocking a second job and window closure. Cancellation before the next metric preserved two measurements without batch summaries. Cancellation during CSV publication retained the computed summaries and the finished CSV. Tests also covered stale input, unsaved edits, failed output, invalid snapshots, missing plots, existing export destinations and interrupted copies.
+
+**Verification.** On Windows with CPython 3.12.0 and PySide6 6.12.1, **276 tests passed with zero skips** in the checkout and **276 passed with zero skips** outside it using isolated Python and a fresh wheel built from the source distribution. Before installing development tools, the CLI ran without Qt. The installed GUI entry point then opened the CLI snapshot and reproduced the synthetic −399 ADU comparison in the Qt event loop. A hidden Windows render checked the table layout. Locked sync, lockfile consistency, dependency exports, Ruff lint and formatting passed. Wheel SHA-256 `b6796072c0fcbaf7ab9be758073f98248d49f02432cbabd289e981d2975988d6`. Lockfile SHA-256 `84265e96981c5d7c223b9bfde39ecc9f44b65274f8c9675942f843965d04f17d`.
+
+The release milestone remains pending. These results establish software behavior with diagnostic means and fixtures. Scientific metrics, pilot observations, real-data responsiveness and cancellation latency still require separate evidence.
+
+### M10 corrective verification · 13 December 2026
+
+| Finding | Regression evidence |
+| --- | --- |
+| F01 | The browser refused to fill missing CSV, PNG and PDF slots in another run. After deliberately replacing those files in a synthetic fixture, the snapshot remained readable and checksum mismatches prevented preview or copy. A legacy CSV from another run failed its ID check. Legacy figures carry a warning. |
+| F02 | Changing the recording, registry, ROI, scope or output folder cleared previous completion details. The earlier verified snapshot reopened independently after an ROI edit was saved as pending. |
+| F03 | All-recording validation reported zero recordings on an empty registry. CLI and desktop analysis completed with matching settings and six empty tables. Current-recording actions remained disabled. |
+
+Seven new [desktop regression cases](tests/test_desktop_runs.py) bring the M10 desktop suite to 16. The [publication tests](tests/test_runs.py) also check the export digests of complete and failed runs. The export cancellation test checks that only the published CSV has a digest.
+
+On Windows with CPython 3.12.0 and PySide6 6.12.1, **283 tests passed with zero skips** in the checkout and **283 passed with zero skips** in a fresh installation outside the checkout using isolated Python. uv built the corrected wheel from the source distribution. Before installing development tools, the core CLI ran without Qt and the export hashes matched the files. The installed GUI entry point displayed the CLI figure offscreen and reproduced the synthetic −399 ADU comparison. Locked sync, lockfile consistency, dependency exports and both Ruff checks passed. Corrected wheel SHA-256 `06f78c88d1899933134caff94293946262992d9b81b873d9e4ee432c73961a7d`. The lockfile digest is unchanged.

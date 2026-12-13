@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSplitter,
+    QTabWidget,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -38,7 +39,9 @@ from ..storage.registry import read_registry, resolve_scope
 from ..storage.roi import clear_roi, save_roi
 from ..storage.tiff import StackReadError, decode_tiff
 from .editor import Editor
+from .execution import RunPanel
 from .preview import Camera, Preview
+from .results import Results
 
 
 def stack_label(stack: RegistryStack) -> str:
@@ -99,7 +102,15 @@ class ReviewWindow(QMainWindow):
             "QPushButton:enabled { background: #12645c; color: white; padding: 7px; border-radius: 3px; }"
         )
         splitter = QSplitter()
-        self.setCentralWidget(splitter)
+        self.tabs = QTabWidget()
+        self.setCentralWidget(self.tabs)
+        self.execution = RunPanel()
+        self.results = Results()
+        self.tabs.addTab(splitter, "Stack review")
+        self.tabs.addTab(self.execution, "Validate and analyze")
+        self.tabs.addTab(self.results, "Saved runs")
+        self.execution.busy.connect(self.set_busy)
+        self.execution.open_run.connect(self.show_run)
         left, middle, right = QWidget(), QWidget(), QWidget()
         for panel in (left, middle, right):
             splitter.addWidget(panel)
@@ -172,8 +183,28 @@ class ReviewWindow(QMainWindow):
         )
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        if self.execution.job is not None:
+            event.ignore()
+            self.tabs.setCurrentWidget(self.execution)
+            self.statusBar().showMessage(
+                "Wait for the operation to finish or request cancellation before closing."
+            )
+            return
         if not self.discard():
             event.ignore()
+
+    def set_busy(self, busy: bool) -> None:
+        self.tabs.setTabEnabled(0, not busy)
+        self.tabs.setTabEnabled(2, not busy)
+        if busy:
+            self.statusBar().showMessage("Operation in progress")
+        else:
+            self.statusBar().clearMessage()
+
+    def show_run(self, directory: Path) -> None:
+        self.tabs.setCurrentWidget(self.results)
+        self.results.history.setCurrentIndex(-1)
+        self.results.open(directory)
 
     def choose_file(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -357,6 +388,9 @@ class ReviewWindow(QMainWindow):
             self.update_status()
 
     def refresh(self) -> None:
+        self.execution.set_source(
+            self.registry, self.record.id if self.record else None, self.dirty
+        )
         self.update_status()
         self.redraw()
 

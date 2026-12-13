@@ -265,16 +265,25 @@ def export(
     tables: Tables,
     artifacts: list[str],
     checkpoint: Callable[[Progress], None],
+    export_sha256: dict[str, str],
 ) -> None:
+    @contextmanager
+    def publish_export(filename: str) -> Iterator[Path]:
+        with publish(directory / filename) as temp:
+            yield temp
+            with temp.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        artifacts.append(filename)
+        export_sha256[filename] = digest
+
     pages = list(figures.pages(tables))
     total = len(tables) + 2 * len(pages)
     completed = 0
     for name, rows in tables.items():
         checkpoint(Progress("export", None, completed, total))
         filename = name + ".csv"
-        with publish(directory / filename) as temp:
+        with publish_export(filename) as temp:
             write_csv(temp, name, rows)
-        artifacts.append(filename)
         completed += 1
     for index, (title, panels) in enumerate(pages, 1):
         checkpoint(Progress("export", None, completed, total))
@@ -283,9 +292,8 @@ def export(
             if extension == "pdf":
                 checkpoint(Progress("export", None, completed, total))
             filename = f"figure-{index:04}.{extension}"
-            with publish(directory / filename) as temp:
+            with publish_export(filename) as temp:
                 figure.savefig(temp, format=extension, dpi=150)
-            artifacts.append(filename)
             completed += 1
         figure.clear()
     checkpoint(Progress("export", None, completed, total))
@@ -320,6 +328,7 @@ def analyze_and_save(
     progress: Callable[[Progress], None] | None = None,
     cancel: Event | None = None,
     stochastic: Mapping[str, object] | None = None,
+    expected_sha256: str | None = None,
 ) -> Path:
     """Return a completed or cancelled directory. Fatal errors propagate after finalization."""
     start = perf_counter()
@@ -339,6 +348,7 @@ def analyze_and_save(
         registry_path=str(Path(path).absolute()),
         status="failed",
         artifacts=artifacts,
+        export_sha256={},
         settings=None,
         tables={},
         recordings=[],
@@ -405,14 +415,16 @@ def analyze_and_save(
                     json.dumps(dict(stochastic), allow_nan=False)
                 )
             settings, selected = prepare_run(
-                path, catalog, selections, recordings, pareto
+                path, catalog, selections, recordings, pareto, expected_sha256
             )
             data["settings"] = configuration(settings)
             run = execute_run(settings, selected, results, report, cancel)
             capture(run)
             handler.check()
             if run.stopped_at is None:
-                export(directory, data["tables"], artifacts, report)
+                export(
+                    directory, data["tables"], artifacts, report, data["export_sha256"]
+                )
                 data["status"] = "complete"
             else:
                 data.update(status="cancelled", stopped_at=run.stopped_at)
@@ -470,3 +482,27 @@ def analyze_and_save(
                     encoding="utf-8",
                 )
     return public_directory
+
+
+def run_diagnostics(
+    path: Path,
+    recording: str | RecordingId | None,
+    output_root: Path,
+    progress: Callable[[Progress], None],
+    cancel: Event,
+    *,
+    expected_sha256: str | None = None,
+) -> Path:
+    """Use one diagnostic configuration for both interfaces."""
+    from .analysis.diagnostics import DIAGNOSTICS
+
+    return analyze_and_save(
+        path,
+        MetricCatalog(DIAGNOSTICS),
+        {metric.implementation_id: {} for metric in DIAGNOSTICS},
+        recordings=recording,
+        output_root=output_root,
+        progress=progress,
+        cancel=cancel,
+        expected_sha256=expected_sha256,
+    )

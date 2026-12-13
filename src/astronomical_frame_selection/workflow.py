@@ -1,6 +1,6 @@
 """Shared sequential workflow for a registry selection. All results are in memory."""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import Event
@@ -40,7 +40,7 @@ from .storage.inspection import (
     StackHeader,
     inspect_recording_inputs,
 )
-from .storage.registry import read_registry, resolve_scope
+from .storage.registry import RegistryError, read_registry, resolve_scope
 from .storage.tiff import StackReadError, decode_tiff
 
 
@@ -135,6 +135,46 @@ def _select(
     return tuple(r for r in ordered if r.id in wanted)
 
 
+def _load_registry(path: Path, expected_sha256: str | None) -> Registry:
+    registry = read_registry(path)
+    if expected_sha256 is not None and registry.sha256 != expected_sha256:
+        raise RegistryError("Registry changed on disk. Reopen it before continuing.")
+    return registry
+
+
+def validate(
+    path: Path,
+    recording: str | RecordingId | None,
+    cancel: Event,
+    progress: Callable[[Progress], None],
+    *,
+    expected_sha256: str | None = None,
+) -> Iterator[tuple[RegistryRecording, RecordingInspection]]:
+    """Yield finished inspections only, without decoding images or creating a run."""
+    registry = _load_registry(path, expected_sha256)
+    records = _select(registry, recording)
+
+    def before_header(stack: RegistryStack, completed: int, total: int) -> None:
+        event = Progress(
+            "inspect_stack", stack.id.recording, completed, total, stack.id
+        )
+        progress(event)
+        if cancel.is_set():
+            raise _Cancelled(event)
+
+    for index, record in enumerate(records):
+        progress(Progress("inspect", record.id, index, len(records)))
+        if cancel.is_set():
+            return
+        try:
+            inspection = inspect_recording_inputs(
+                registry, record, before_header=before_header
+            )
+        except _Cancelled:
+            return
+        yield record, inspection
+
+
 def analyze(
     path: Path,
     catalog: MetricCatalog,
@@ -156,8 +196,9 @@ def prepare_run(
     selections: Mapping[str, Parameters],
     recordings: str | RecordingId | Sequence[str | RecordingId] | None,
     pareto: ParetoInputs | None,
+    expected_sha256: str | None = None,
 ) -> tuple[RunSettings, tuple[RegistryRecording, ...]]:
-    registry = read_registry(path)
+    registry = _load_registry(path, expected_sha256)
     selected = _select(registry, recordings)
     metrics = catalog.resolve(selections)
     if pareto is not None:
