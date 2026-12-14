@@ -6,16 +6,20 @@ Updated 14 December 2026.
 |---|---|
 | Thesis synchronization | Initial English drafts cover Chapters 1–5. Chapter 6 documents the repository and test-discovery baseline. Chapters 7–9 await experimental evidence. |
 | Application | M01–M10 approved through `0a2c226`. The author approved M11 on 13 December 2026 after [corrective verification](#m11-corrective-verification). |
-| Pilot and main study | [Preliminary investigation](docs/PILOT_FEASIBILITY.md) complete for Jupiter DSCF5602 and Saturn DSCF5574. Full pilot generation is on hold for review. The previous lunar recording is excluded. Main analysis has not begun. |
+| Pilot and main study | [Preliminary investigation](docs/PILOT_FEASIBILITY.md) complete for Jupiter DSCF5602 and Saturn DSCF5574. High-precision RGB → 16-bit color SER → PIPP approved for pilot trials only (D22). Full pilot generation is on hold. The previous lunar recording is excluded. Main analysis has not begun. |
 | Title | The approved experiment varies one retained frame percentage under one fixed selection method. The working title still refers to multiple methods and parameters. Final wording remains with the author and supervisor (O01). |
 
 [Writing status](thesis/WRITING_STATUS.md) · [Thesis update queue](thesis/UPDATE_QUEUE.md) · [Open decisions](docs/OPEN_QUESTIONS.md)
+
+## Pilot handover · 14 December 2026
+
+Resume from the [handover](docs/PROJECT_HANDOVER.md) at the [two manual checks](docs/pilot/MANUAL_CHECKS.md). Editable copies for 230 boundary decisions, two 12-frame PIPP outputs and blank notes are ready locally under `results/pilot-checks/`. No manual outcomes are recorded yet. Verify eligibility independently and audit both full recordings for retention and precision before accepting the pipeline. M01–M11 are complete. Both interfaces run diagnostic red means only. Scientific candidates require separate implementation and validation.
 
 ## Pilot intake · 14 December 2026
 
 The author confirmed untracked drift acquisition and [revised technical eligibility](docs/DECISION_LOG.md). Independent decoding recovered 3,810 and 8,760 frames. Historical PIPP outputs preserve the interior transit but require boundary review. Direct PIPP MOV probes produced eight-bit SER. Independently prepared 16-bit SER retained exact cropped samples in 24 trial frames. See the [technical record](docs/PILOT_FEASIBILITY.md) for limits and evidence.
 
-The local registry contains the two approved pilot recordings, no stacks and no verified regions. Validation reported the expected twelve missing variants and two missing region selections. Full processing needs review of the precision route, original-frame eligibility and AutoStakkert! selection and count evidence. No new stacks or scientific results were produced.
+The local registry contains the two approved pilot recordings, no stacks and no verified regions. Validation reported the expected twelve missing variants and two missing region selections. Full processing needs verification of full-recording precision, original-frame eligibility and AutoStakkert! selection and count evidence. No new stacks or scientific results were produced.
 
 ## Pilot preparation · 13 December 2026
 
