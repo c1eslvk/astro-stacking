@@ -18,6 +18,7 @@ Master’s thesis topic
 | [Pilot readiness](docs/PILOT_READINESS.md) | Intake checklist, empty registry, recording worksheet and decisions by stage |
 | [Pilot intake](docs/PILOT_INTAKE.md) | Recording inventory, installed tools, historical processing and source status |
 | [Pilot feasibility](docs/PILOT_FEASIBILITY.md) | Drift eligibility, conversion probes, operator steps and outstanding checks |
+| [Project handover](docs/PROJECT_HANDOVER.md) | Verified release, local evidence and next decisions before stack generation |
 | [Architecture](docs/ARCHITECTURE.md) | Approved software design, component boundaries, data flow, and operational behavior |
 | [Data formats](docs/DATA_FORMATS.md) | Registry, TIFF, ROI, structured outcomes, provenance, and export contracts |
 | [Testing strategy](docs/TESTING_STRATEGY.md) | Scientific tests, workflow and interface verification, and separate pilot benchmarks |

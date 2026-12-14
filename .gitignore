@@ -26,6 +26,14 @@ htmlcov/
 /results/
 /outputs/
 /experiment_results/
+*.[pP][oO][fF]
+*.[aA][sS]3
+
+# Scratch files and local trial directories
+*.tmp
+*.temp
+/tmp/
+/.tmp/
 
 # Private thesis material and local publication copies
 /thesis/source_materials/
