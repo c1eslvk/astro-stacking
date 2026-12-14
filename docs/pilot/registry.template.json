@@ -1,0 +1,13 @@
+{
+  "format_version": 1,
+  "study_settings": {
+    "expected_percentages": {
+      "pilot": [5, 10, 25, 50, 75, 100]
+    }
+  },
+  "objects": [
+
+    {"object_id": "jupiter", "sessions": []},
+    {"object_id": "saturn", "sessions": []}
+  ]
+}

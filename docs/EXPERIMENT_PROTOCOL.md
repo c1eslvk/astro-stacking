@@ -2,20 +2,22 @@
 
 ## 1. Acquire and register source recordings
 
-Record MOV videos of the Moon, Jupiter, and Saturn with the same camera and telescope and planned consistent settings. Keep original data read-only. Distinguish pilot from main-study recordings before collecting results. For each recording, record the object, session and recording IDs, source file identifier or path, capture date and time, equipment and optical configuration, ISO, exposure time, FPS, and original frame count. Record unavailable information as missing. Capture configuration changes as deviations.
+The main plan covers the Moon, Jupiter and Saturn with the same camera and telescope and planned consistent settings. The current pilot covers Jupiter and Saturn only. Exclude the old lunar material. Keep original data read-only. Distinguish pilot from main-study recordings before collecting results. For each recording, record the object, session and recording IDs, source file identifier or path, capture date and time, equipment and optical configuration, ISO, exposure time, FPS, and original frame count. Record unavailable information as missing. Capture configuration changes as deviations.
 
 ## 2. Run PIPP
 
-Use the approved PIPP preprocessing configuration. The planned configuration retains all frames. Verify and record the counts before and after preprocessing. Preserve the association between each MOV file and its PIPP output. Record the PIPP version and settings, including actual conversion, centering, or cropping settings where used. The exact operations and settings will be fixed after the pilot.
+For the pilot, keep Jupiter DSCF5602 and Saturn DSCF5574 separate from the main study. The operator recorded the entire drift including empty and partial views. Assess visibility in the original field before crop or centering. Record each source index or range as absent, partial, fully contained or unresolved, with review evidence for doubtful boundaries, gaps and detector disagreements. Include Saturn’s rings. Exclude absent and partial frames. Retain all fully contained frames regardless of quality. Resolve doubtful frames before freezing the pool.
+
+Disable quality estimation, rejection by quality, sorting, weighting and frame dropping in PIPP. Treat detection as a proposal. Review missed targets, compare against independent source tracking and check faint or blurred frames. Preserve order and map source indices to intermediate indices. Reconcile decoded count with absent, partial, unresolved and eligible counts. Compare the intermediate with the eligible set, including duplicates. Reject a processing attempt that loses eligible frames or clips a complete target. Preserve versions, settings, counts, logs, channel precision and conversion evidence. See the [technical checks](PILOT_FEASIBILITY.md).
 
 ## 3. Generate stack variants in AutoStakkert!
 
 1. Use the same PIPP output and frame-selection method for all percentages of a recording.
 2. Change only the retained percentage within a recording. Reuse shared settings across recordings where practicable. Document justified adjustments such as crop or alignment-point arrangement. If a configuration changes, regenerate the full set from the affected recording.
-3. Record the AutoStakkert! version, settings, intended percentages, frame pool entering stacking, and actual selected frame count where available. Treat 100% as the full eligible frame pool for stacking. Verify any difference between implied and reported counts rather than inventing a count or rounding rule.
+3. Record the AutoStakkert! version, settings, intended percentages, frame pool entering stacking, and actual selected frame count where available. Require 100% to include every technically eligible frame from the source audit. Check for additional limits, exclusions and alignment failures. Keep selected and contributing counts separate when reported. Verify any difference between implied and reported counts rather than inventing a count or rounding rule.
 4. Export the primary results as unsharpened, otherwise unprocessed color TIFFs. Use identical color-processing settings without independent automatic color corrections for individual variants. Keep derived TIFFs, logs, and reports separate from the source MOV data.
 
-The verified example profile is an uncompressed, single-image RGB TIFF, 448 × 448 pixels, with three unsigned 16-bit samples per pixel. The dimensions describe the Saturn example. The main input requirement is color TIFF in this profile with dimensions appropriate to the data. Confirm lunar TIFF dimensions and any additional encoding needs in the pilot.
+The verified example profile is an uncompressed, single-image RGB TIFF, 448 × 448 pixels, with three unsigned 16-bit samples per pixel. The dimensions describe the Saturn example. The main input requirement is color TIFF in this profile with dimensions appropriate to the data. Defer lunar compatibility checks until a separate acquisition is approved.
 
 ## 4. Maintain the experiment registry
 

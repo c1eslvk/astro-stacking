@@ -1,15 +1,25 @@
 # Project status
 
-Updated 13 December 2026.
+Updated 14 December 2026.
 
 | Area | Status |
 |---|---|
 | Thesis synchronization | Initial English drafts cover Chapters 1–5. Chapter 6 documents the repository and test-discovery baseline. Chapters 7–9 await experimental evidence. |
 | Application | M01–M10 approved through `0a2c226`. The author approved M11 on 13 December 2026 after [corrective verification](#m11-corrective-verification). |
-| Pilot and main study | Both remain pending. The pilot will inform final processing settings, metric choices, region rules and repeatability conventions before main analysis. |
+| Pilot and main study | [Preliminary investigation](docs/PILOT_FEASIBILITY.md) complete for Jupiter DSCF5602 and Saturn DSCF5574. Full pilot generation is on hold for review. The previous lunar recording is excluded. Main analysis has not begun. |
 | Title | The approved experiment varies one retained frame percentage under one fixed selection method. The working title still refers to multiple methods and parameters. Final wording remains with the author and supervisor (O01). |
 
 [Writing status](thesis/WRITING_STATUS.md) · [Thesis update queue](thesis/UPDATE_QUEUE.md) · [Open decisions](docs/OPEN_QUESTIONS.md)
+
+## Pilot intake · 14 December 2026
+
+The author confirmed untracked drift acquisition and [revised technical eligibility](docs/DECISION_LOG.md). Independent decoding recovered 3,810 and 8,760 frames. Historical PIPP outputs preserve the interior transit but require boundary review. Direct PIPP MOV probes produced eight-bit SER. Independently prepared 16-bit SER retained exact cropped samples in 24 trial frames. See the [technical record](docs/PILOT_FEASIBILITY.md) for limits and evidence.
+
+The local registry contains the two approved pilot recordings, no stacks and no verified regions. Validation reported the expected twelve missing variants and two missing region selections. Full processing needs review of the precision route, original-frame eligibility and AutoStakkert! selection and count evidence. No new stacks or scientific results were produced.
+
+## Pilot preparation · 13 December 2026
+
+The [registry template](docs/pilot/registry.template.json) configures the six pilot percentages with no assigned recordings. The [worksheet](docs/pilot/RECORDING.md) provides intake and stack entries. A temporary synthetic check using `afs validate --all` at `1b0f7b9` read the empty template, then all 18 generated TIFF headers across three recordings. It reported three missing ROI selections and detected a removed 5% entry even with all remaining headers readable. This verified template compatibility only. The released CLI and GUI provide diagnostics. Scientific candidate definitions, implementation and evaluation remain pending.
 
 ## M01 · Installable package and domain records
 

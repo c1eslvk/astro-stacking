@@ -83,7 +83,7 @@ Implement and verify the engine and CLI before building the desktop interface. E
 
 ## Pilot-study activities
 
-1. Prepare one additional recording per object and the six approved pilot variants with recorded acquisition and processing configuration. This can proceed alongside the infrastructure milestones.
+1. Use the two [approved planetary pilot recordings](PILOT_STUDY.md). After feasibility review, prepare six variants per recording and document acquisition, technical eligibility and processing. This can proceed alongside the infrastructure milestones.
 2. Use M03–M08 as available to check TIFF compatibility, geometry, ROI suitability, and independently testable candidate metrics. Run controlled perturbations and keep their evidence separate from main results.
 3. Measure sequential runtime, peak memory, TIFF hashing cost, and actual dimensions. Verify GUI responsiveness and cancellation after M10. Use observed performance to decide whether any architecture change is justified.
 4. Approve the methodology, metrics, parameters, ROI rules, main percentages and summary conventions with the author before main analysis. Record approvals and add corresponding regression cases. Consult the supervisor if formal inference is pursued.

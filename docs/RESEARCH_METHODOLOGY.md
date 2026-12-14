@@ -24,11 +24,13 @@ Hypotheses guide the descriptive analysis. Formal significance testing is option
 
 ## Dataset and reference
 
-Plan at least three sessions per object with three to four main recordings per object per session. Exactly three sessions per object yield 27–36 recordings, or 135–180 main-study stacks with five settings. These are planning counts. Three additional pilot recordings, one per object, are separate from the main study.
+Plan at least three sessions per object with three to four main recordings per object per session. Exactly three sessions per object yield 27–36 recordings, or 135–180 main-study stacks with five settings. These are planning counts. The current pilot uses two separate recordings, Jupiter DSCF5602 and Saturn DSCF5574. The older lunar recording is excluded because of its different camera. New lunar acquisition is deferred. This pilot cannot establish lunar suitability or cross-session repeatability.
 
 The main-study candidate set is **10%, 25%, 50%, 75%, and 100%**. The pilot also tests **5%**. Freeze the final list before the main analysis and apply it throughout. Results for any later extra settings are supplementary.
 
-Use the 100% stack of each recording as its reference for numerical changes, relative color stability, and normally ROI placement. The denominator for a nominal percentage is the frame pool available for stacking after preprocessing. Record counts and any discrepancies as specified in the [protocol](EXPERIMENT_PROTOCOL.md). The reference is relative to that recording and workflow. The design has no calibrated ground truth for color or overall image quality.
+Use the 100% stack of each recording as its reference for numerical changes, relative color stability, and normally ROI placement. For the untracked planetary drift recordings, let $E_r$ be the set of source frame indices in recording $r$ with the entire target inside the original raster, including Saturn’s rings. Absence and partial visibility are expected at the ends. Unresolved visibility requires review. Blur, noise and low contrast alone cannot remove a frame. PIPP may exclude technically invalid frames and must preserve the order of the remaining frames without quality ranking or weighting.
+
+The denominator for nominal percentage $p$ is $N_r=|E_r|$. With $N_r>0$, the realized fraction in percent is $100 n_{r,p}/N_r$ when the selected count $n_{r,p}$ is verifiable. Do not infer this count by rounding. At 100% the selected set must equal $E_r$. Matching totals alone cannot rule out duplicates or substitutions. Withhold paired interpretation when the reference pool is unresolved. Record counts and any discrepancies as specified in the [protocol](EXPERIMENT_PROTOCOL.md). The reference is relative to that recording and workflow. The design has no calibrated ground truth for color or overall image quality.
 
 ## Measurement and ROI
 

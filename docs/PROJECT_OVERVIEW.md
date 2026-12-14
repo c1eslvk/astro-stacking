@@ -4,7 +4,7 @@
 
 The working thesis title is “Analysis of the impact of frame selection methods and parameters on the quality of astronomical images obtained using stacking.” The agreed experiment studies the retained-frame percentage under one fixed selection method. The title still mentions multiple methods and parameters. Its alignment with the approved scope remains a question for the thesis author and supervisor.
 
-The study uses amateur observations of the Moon, Jupiter, and Saturn. PIPP prepares the MOV recordings, and AutoStakkert! ranks and aligns frames and produces stacks. A Python application evaluates the resulting images. The project is in planning. Several Jupiter and Saturn recordings from one session and one example Saturn TIFF have been reported. The planned study and pilot are still to be carried out.
+The study uses amateur observations of the Moon, Jupiter, and Saturn. PIPP prepares the MOV recordings, and AutoStakkert! ranks and aligns frames and produces stacks. A Python application evaluates the resulting images. M01–M11 are approved. [Preliminary pilot checks](PILOT_FEASIBILITY.md) cover two planetary drift recordings. PIPP excludes only verified technical failures. The 100% reference includes all fully contained target frames. Main analysis and new lunar acquisition remain pending.
 
 ## Research objectives
 

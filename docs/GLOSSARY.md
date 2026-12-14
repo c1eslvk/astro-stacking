@@ -8,6 +8,7 @@
 | Observing session | A group of recordings acquired during the same observation period. Recordings in one session can share weather, seeing, or setup effects. |
 | Recording | A source video and its associated metadata, derived stacks, and shared ROI. |
 | Frame | An individual image in a recording. |
+| Technical eligibility | Full target visibility in the original frame, including Saturn’s rings. Resolve doubtful detections from source evidence before quality selection. |
 | Frame ranking | Ordering frames by a quality score produced by the selected external workflow. |
 | Retained percentage | The nominal fraction of the eligible frame pool selected for one stack, expressed as a percentage. |
 | PIPP | Planetary Imaging PreProcessor, the external tool used to prepare video recordings. |
@@ -16,7 +17,7 @@
 | Image registration | Matching image coordinates so corresponding features occupy equivalent positions. Subpixel registration can require resampling. |
 | Interpolation | Estimation of sample values on a changed pixel grid, which may affect detail and noise. |
 | Stack | An image formed by combining selected, aligned frames. |
-| Reference stack | The 100% stack from the same recording, used for within-recording changes and normally for selecting ROI. |
+| Reference stack | The stack using all technically eligible frames from the same recording, used for within-recording changes and normally for selecting ROI. |
 | Limb | Apparent edge of a celestial body's disk. |
 | Clipping | Truncation of recorded values at a minimum or maximum, removing variation beyond that limit. |
 | TIFF | Tagged Image File Format. The project requires color .tif and .tiff input with preservation of 16-bit samples per channel. |
