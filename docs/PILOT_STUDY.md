@@ -2,7 +2,7 @@
 
 ## Purpose and dataset
 
-The author approved Jupiter DSCF5602 and Saturn DSCF5574 for this pilot on 14 December 2026. Both are pilot-only. Exclude the earlier lunar recording entirely because it used a different camera. New lunar acquisition is deferred. The [technical investigation and operator procedure](PILOT_FEASIBILITY.md) precede full generation. The author approved high-precision RGB decoding, 16-bit color SER and PIPP for pilot testing only (D22). Complete the [manual checks](pilot/MANUAL_CHECKS.md) and verify full-recording retention and precision before accepting the pipeline.
+The author approved Jupiter DSCF5602 and Saturn DSCF5574 for this pilot on 14 December 2026. Both are pilot-only. Exclude the earlier lunar recording entirely because it used a different camera. New lunar acquisition is deferred. The [technical investigation and operator procedure](PILOT_FEASIBILITY.md) precede full generation. The author approved high-precision RGB decoding, 16-bit color SER and PIPP for pilot testing only (D22). The [manual checks](pilot/MANUAL_CHECKS.md) are complete. Verify full-recording retention and precision before accepting the pipeline.
 
 The pilot evaluates feasibility, repeatability of processing, scientific suitability of candidate measurements, Pareto analysis and report generation. Preserve unexpected and negative findings. Do not optimize the procedure for a preferred percentage or draw main-study conclusions.
 

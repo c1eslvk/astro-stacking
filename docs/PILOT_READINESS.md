@@ -1,6 +1,6 @@
 # Pilot readiness · 13 December 2026
 
-**Update of 14 December 2026.** See the [external recording inventory and proposed settings](PILOT_INTAKE.md). [Pilot assignments and technical findings](PILOT_FEASIBILITY.md) are recorded. D22 authorizes high-precision pilot conversion trials. Start with the [manual checks](pilot/MANUAL_CHECKS.md). Full generation awaits separate approval. The [pilot plan](PILOT_STUDY.md), [methodology](RESEARCH_METHODOLOGY.md) and [protocol](EXPERIMENT_PROTOCOL.md) govern the work. This checklist implements those decisions without adopting any candidate metric or threshold.
+**Update of 14 December 2026.** See the [external recording inventory and proposed settings](PILOT_INTAKE.md). [Pilot assignments and technical findings](PILOT_FEASIBILITY.md) are recorded. D22 authorizes high-precision pilot conversion trials. The [manual checks](pilot/MANUAL_CHECKS.md) are complete. Resolve O03 and verify both full recordings. Full generation awaits separate approval. The [pilot plan](PILOT_STUDY.md), [methodology](RESEARCH_METHODOLOGY.md) and [protocol](EXPERIMENT_PROTOCOL.md) govern the work. This checklist implements those decisions without adopting any candidate metric or threshold.
 
 ## 1. Identify the material
 

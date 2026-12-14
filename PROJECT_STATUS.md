@@ -13,7 +13,7 @@ Updated 14 December 2026.
 
 ## Pilot handover · 14 December 2026
 
-Resume from the [handover](docs/PROJECT_HANDOVER.md) at the [two manual checks](docs/pilot/MANUAL_CHECKS.md). Editable copies for 230 boundary decisions, two 12-frame PIPP outputs and blank notes are ready locally under `results/pilot-checks/`. No manual outcomes are recorded yet. Verify eligibility independently and audit both full recordings for retention and precision before accepting the pipeline. M01–M11 are complete. Both interfaces run diagnostic red means only. Scientific candidates require separate implementation and validation.
+The [D24 boundary review](docs/pilot/MANUAL_CHECKS.md#pilot-boundary-decisions-d24) is complete for 230 indices. Both passes were by the author. The separate independent session was cancelled. Of the 230 reviewed frames, 156 were full, 61 partial and 13 uncertain. Only full qualifies under D24. Both [short compatibility trials](docs/pilot/MANUAL_CHECKS.md#short-clip-results) produced uncompressed RGB16 TIFFs. Next, agree the column correction setting and evidence for contributor counts and identities with the author (O03). Full source audits and separate approval for pilot generation remain outstanding. See the [handover](docs/PROJECT_HANDOVER.md) for subsequent checks. M01–M11 are complete. Both interfaces run diagnostic red means only. Scientific candidates require separate implementation and validation.
 
 ## Pilot intake · 14 December 2026
 
