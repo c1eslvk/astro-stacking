@@ -19,7 +19,7 @@ SAMPLE = RECORD + " stack_id percentage metric_id unit roi_id aggregation_rule"
 VALUE = " value status reason explanation"
 SUMMARY = (
     GROUP
-    + " statistic percentage metric_id unit count numerator contributors exclusions"
+    + " statistic percentage metric_id unit count numerator minimum maximum positive negative zero contributors exclusions"
     + VALUE
 )
 COLUMNS = {
@@ -130,6 +130,17 @@ def build_tables(run_id: str, run: RunResult) -> Tables:
                         metric_id=median.metric_id,
                         unit=median.unit,
                         count=median.recording_count,
+                        minimum=min(median.values, default=None),
+                        maximum=max(median.values, default=None),
+                        positive=sum(v > 0 for v in median.values)
+                        if median.values
+                        else None,
+                        negative=sum(v < 0 for v in median.values)
+                        if median.values
+                        else None,
+                        zero=sum(v == 0 for v in median.values)
+                        if median.values
+                        else None,
                         numerator=None,
                         contributors=median.contributors,
                         exclusions=median.exclusions,
@@ -147,6 +158,11 @@ def build_tables(run_id: str, run: RunResult) -> Tables:
                         unit="proportion",
                         count=recurrence.denominator,
                         numerator=recurrence.numerator,
+                        minimum=None,
+                        maximum=None,
+                        positive=None,
+                        negative=None,
+                        zero=None,
                         contributors=[
                             r for r in session.recordings if r not in excluded
                         ],

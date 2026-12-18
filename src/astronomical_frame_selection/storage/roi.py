@@ -1,43 +1,11 @@
 """Persist one recording's ROI while preserving all other registry text."""
 
-import hashlib
-import json
-import re
 from dataclasses import asdict, replace
-from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 from ..domain import RecordingId, Registry, RoiSelection
+from .document import update_registry
 from .inspection import inspect_recording_inputs
-from .paths import io_path
-from .registry import read_registry, resolve_scope
-
-
-def _patch_roi(text: str, path: list[str | int], payload: dict | None) -> str:
-    """Walk known valid JSON by key or array index. Avoid rounding decimal tokens."""
-    decoder = json.JSONDecoder()
-    token = re.compile(r"[^\s,:]")
-    start = token.search(text).start()
-    for key in path:
-        pos = token.search(text, start + 1).start()
-        index = 0
-        while text[pos] not in "]}":
-            field = index
-            if text[start] == "{":
-                field, pos = decoder.raw_decode(text, pos)
-                pos = token.search(text, pos).start()
-            if key == field:
-                start = pos
-                break
-            _, end = decoder.raw_decode(text, pos)
-            pos = token.search(text, end).start()
-            index += 1
-        else:
-            if key != "roi":
-                raise ValueError("Recording no longer present")
-            return text[:pos].rstrip() + ', "roi": ' + json.dumps(payload) + text[pos:]
-    _, end = decoder.raw_decode(text, start)
-    return text[:start] + json.dumps(payload) + text[end:]
+from .registry import resolve_scope
 
 
 def save_roi(
@@ -86,12 +54,6 @@ def clear_roi(registry: Registry, identity: RecordingId) -> Registry:
 def _publish_roi(
     registry: Registry, identity: RecordingId, payload: dict | None
 ) -> Registry:
-    path = io_path(registry.path)
-    if path.is_symlink():
-        raise ValueError("Open the registry directly before saving through a link.")
-    content = path.read_bytes()
-    if hashlib.sha256(content).hexdigest() != registry.sha256:
-        raise ValueError("Registry changed on disk. Reopen it before saving.")
     location = next(
         ["objects", i, "sessions", j, "recordings", k, "roi"]
         for i, obj in enumerate(registry.objects)
@@ -99,14 +61,4 @@ def _publish_roi(
         for k, rec in enumerate(session.recordings)
         if rec.id == identity
     )
-    updated = _patch_roi(content.decode("utf-8"), location, payload)
-    with NamedTemporaryFile(dir=path.parent, delete=False) as handle:
-        temporary = Path(handle.name)
-    try:
-        temporary.write_bytes(updated.encode("utf-8"))
-        if path.read_bytes() != content:
-            raise ValueError("Registry changed during save. Reopen it before saving.")
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
-    return read_registry(registry.path)
+    return update_registry(registry, location, payload)

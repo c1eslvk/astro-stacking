@@ -84,6 +84,7 @@ class PairedMedian:
     metric_id: str
     unit: str
     median: int | float | Fraction | Reason
+    values: tuple[int | float, ...]
     contributors: tuple[RecordingId, ...]
     exclusions: tuple[Finding, ...]
 
@@ -191,6 +192,7 @@ def _paired_median(
         metric_id,
         unit,
         _median(values),
+        tuple(values),
         tuple(contributors),
         tuple(exclusions),
     )

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFileDialog,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QMainWindow,
     QMessageBox,
@@ -35,12 +36,14 @@ from ..domain import (
     VariantFinding,
 )
 from ..storage.inspection import RecordingInspection, inspect_recording_inputs
+from ..storage.project import create_project
 from ..storage.registry import read_registry, resolve_scope
 from ..storage.roi import clear_roi, save_roi
 from ..storage.tiff import StackReadError, decode_tiff
 from .editor import Editor
 from .execution import RunPanel
 from .preview import Camera, Preview
+from .project import Form, ImportForm, RecordingForm, SessionForm
 from .results import Results
 
 
@@ -118,7 +121,23 @@ class ReviewWindow(QMainWindow):
         nav = QVBoxLayout(left)
         open_button = QPushButton("Open registry…")
         open_button.clicked.connect(self.choose_file)
+        new = QPushButton("New project…")
+        new.clicked.connect(self.new_project)
+        nav.addWidget(new)
         nav.addWidget(open_button)
+        self.session_button = QPushButton("Add session…")
+        self.recording_button = QPushButton("Add recording…")
+        self.import_button = QPushButton("Import TIFFs…")
+        self.info_button = QPushButton("Recording details…")
+        for button, form in (
+            (self.session_button, SessionForm),
+            (self.recording_button, RecordingForm),
+            (self.import_button, ImportForm),
+        ):
+            button.clicked.connect(partial(self.edit_project, form))
+            nav.addWidget(button)
+        self.info_button.clicked.connect(self.details)
+        nav.addWidget(self.info_button)
         nav.addWidget(self.tree)
         center = QVBoxLayout(middle)
         tools = QHBoxLayout()
@@ -167,7 +186,10 @@ class ReviewWindow(QMainWindow):
         self.save_button.clicked.connect(lambda: self.save(False))
         self.verify_button.clicked.connect(self.confirm)
         self.toggle(False)
-        self.statusBar().showMessage("Open an experiment registry to begin.")
+        self.update_status()
+        self.statusBar().showMessage(
+            "Create a project or open an experiment registry to begin."
+        )
 
     def discard(self) -> bool:
         return (
@@ -206,6 +228,84 @@ class ReviewWindow(QMainWindow):
         self.results.history.setCurrentIndex(-1)
         self.results.open(directory)
 
+    def new_project(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Create a new project", "experiment.json", "Registry (*.json)"
+        )
+        if not path:
+            return
+        text, ok = QInputDialog.getText(
+            self,
+            "Retention settings",
+            "Expected percentages for main and pilot recordings",
+            text="5, 10, 25, 50, 75, 100",
+        )
+        if not ok or not self.discard():
+            return
+        try:
+            project = create_project(
+                Path(path), tuple(int(token) for token in text.split(","))
+            )
+        except (ValueError, OSError) as error:
+            QMessageBox.warning(self, "Cannot create project", str(error))
+            return
+        self.display_project(project)
+
+    def edit_project(self, form: type[Form]) -> None:
+        if self.registry is None or self.dirty:
+            return
+        dialog = (
+            form(self, self.registry, self.record)
+            if form is ImportForm
+            else form(self, self.registry)
+        )
+        if isinstance(dialog, RecordingForm):
+            item = self.tree.currentItem()
+            if item and item.parent():
+                group = item
+                while group.parent().parent():
+                    group = group.parent()
+                for index in range(dialog.session.count()):
+                    if dialog.session.itemData(index) == (
+                        group.parent().text(0),
+                        group.text(0),
+                    ):
+                        dialog.session.setCurrentIndex(index)
+                        break
+        if dialog.exec():
+            self.display_project(dialog.registry, dialog.identity)
+            if isinstance(dialog, SessionForm):
+                for i in range(self.tree.topLevelItemCount()):
+                    obj = self.tree.topLevelItem(i)
+                    if obj.text(0) == dialog.target.currentText().strip():
+                        self.tree.setCurrentItem(obj.child(obj.childCount() - 1))
+                        break
+        dialog.deleteLater()
+
+    def details(self) -> None:
+        if not self.record:
+            return
+        rec = self.record
+        reasons = rec.metadata.get("missing_reasons", {})
+        lines = [
+            f"{key}: {value if value is not None else reasons.get(key, 'Unknown')}"
+            for key, value in rec.metadata.items()
+            if key != "missing_reasons"
+        ]
+        for stack in rec.stacks:
+            count = stack.selected_frame_count
+            lines.append(
+                f"{stack.retained_percent}% · {stack.source_path} · selected frames: {count if count is not None else stack.missing_reason or 'Unknown'}"
+            )
+        box = QMessageBox(self)
+        box.setWindowTitle("Recording details")
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText(
+            f"{rec.id.object_id} / {rec.id.session_id} / {rec.id.recording_id} · {rec.role.value}"
+        )
+        box.setDetailedText("\n".join(lines))
+        box.exec()
+
     def choose_file(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self, "Open experiment", "", "Registry (*.json);;All files (*)"
@@ -221,8 +321,13 @@ class ReviewWindow(QMainWindow):
             return
         if not self.discard():
             return
+        self.display_project(registry)
+
+    def display_project(
+        self, registry: Registry, focus: RecordingId | None = None
+    ) -> None:
         self.registry = registry
-        self.setWindowTitle(f"{path.name} — Stack review")
+        self.setWindowTitle(f"{registry.path.name} — Stack review")
         self.dirty = False
         self.tree.clear()
         self.load_record(None)
@@ -234,7 +339,7 @@ class ReviewWindow(QMainWindow):
                 for rec in session.recordings:
                     item = QTreeWidgetItem(group, [rec.id.recording_id])
                     item.setData(0, Qt.ItemDataRole.UserRole, (rec.id, None))
-                    if first is None:
+                    if first is None or rec.id == focus:
                         first = item
                     for i, stack in enumerate(rec.stacks):
                         child = QTreeWidgetItem(item, [stack_label(stack)])
@@ -250,7 +355,15 @@ class ReviewWindow(QMainWindow):
         self, item: QTreeWidgetItem | None, previous: QTreeWidgetItem | None
     ) -> None:
         target = item.data(0, Qt.ItemDataRole.UserRole) if item else None
+        if item is None:
+            return
         if target is None:
+            if not self.discard():
+                with QSignalBlocker(self.tree):
+                    self.tree.setCurrentItem(previous)
+                return
+            self.load_record(None)
+            self.statusBar().showMessage("Select a recording or add one to a session.")
             return
         identity, index = target
         if self.record is None or self.record.id != identity:
@@ -404,6 +517,22 @@ class ReviewWindow(QMainWindow):
 
     def update_status(self) -> None:
         active = self.check is not None
+        self.session_button.setEnabled(bool(self.registry) and not self.dirty)
+        self.recording_button.setEnabled(
+            bool(self.registry and any(o.sessions for o in self.registry.objects))
+            and not self.dirty
+        )
+        available = active and any(
+            p not in {s.retained_percent for s in self.record.stacks}
+            for p in self.registry.expected_percentages[self.record.role]
+        )
+        self.import_button.setEnabled(available and not self.dirty)
+        self.import_button.setToolTip(
+            "Add missing variants to the active recording."
+            if available
+            else "Select a recording with missing variants."
+        )
+        self.info_button.setEnabled(active)
         can_save = (
             active and bool(self.editor.regions) and self.basis.currentIndex() >= 0
         )

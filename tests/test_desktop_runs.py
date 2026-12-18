@@ -407,3 +407,135 @@ def test_planetary_profile_gui_cli_parity(desktop, panel, tmp_path):
     assert gui["tables"]["pareto"]
     for key, rows in cli["tables"].items():
         assert gui["tables"][key] == [dict(row, run_id=gui["run_id"]) for row in rows]
+
+
+def test_desktop_intake_to_summary(desktop, panel, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog, QMessageBox
+    from test_project import stack
+
+    from astronomical_frame_selection.gui.project import (
+        ImportForm,
+        RecordingForm,
+        SessionForm,
+    )
+
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: pytest.fail(str(a[2])))
+    monkeypatch.setattr(
+        QFileDialog, "getSaveFileName", lambda *a: (str(tmp_path / "new.json"), "")
+    )
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **kw: ("25, 100", True))
+    desktop.tabs.setCurrentIndex(0)
+    desktop.new_project()
+    assert (
+        desktop.session_button.isEnabled() and not desktop.recording_button.isEnabled()
+    )
+
+    def session(dialog):
+        dialog.session.setText("night")
+        dialog.submit()
+        return dialog.result()
+
+    def recording(dialog):
+        dialog.name.setText("capture")
+        dialog.fields["equipment"].setText("test")
+        dialog.submit()
+        return dialog.result()
+
+    def links(dialog):
+        dialog.load([stack(tmp_path, p).path for p in (25, 100)])
+        dialog.inputs[25][3].setText("19")
+        dialog.submit()
+        return dialog.result()
+
+    for form, action, button in [
+        (SessionForm, session, desktop.session_button),
+        (RecordingForm, recording, desktop.recording_button),
+        (ImportForm, links, desktop.import_button),
+    ]:
+        monkeypatch.setattr(form, "exec", action)
+        assert button.isEnabled()
+        button.click()
+    assert desktop.record.metadata["equipment"] == "test"
+    assert [s.selected_frame_count for s in desktop.record.stacks] == [19, None]
+    desktop.compare.click()
+    desktop.editor.add(2, 3, 14, 16)
+    desktop.editor.add(21, 5, 8, 8)
+    desktop.editor.purpose.setCurrentText("On object noise")
+    QApplication.processEvents()
+    assert not desktop.import_button.isEnabled()
+    desktop.fit()
+    until(lambda: desktop.verify_button.isEnabled())
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Yes
+    )
+    desktop.verify_button.click()
+    assert desktop.check.verified
+    desktop.tabs.setCurrentWidget(panel)
+    panel.scope.setCurrentIndex(2)
+    panel.profile.setCurrentIndex(1)
+    panel.analyze_button.click()
+    until(lambda: panel.job is None)
+    assert panel.status.text() == "Analysis complete", panel.log.toPlainText()
+    panel.view.click()
+    browser = desktop.results
+    browser.names.setCurrentText("Sessions")
+    rows = browser.model.rows
+    assert len(rows) == 6
+    for row in rows:
+        assert row["count"] == 1
+        if row["statistic"] == "median_change":
+            assert row["minimum"] == row["maximum"] == row["value"]
+            assert row["zero"] + row["negative"] + row["positive"] == 1
+    assert browser.saved["diagnostics"]["verified_scores"] == 4
+
+
+def test_history_filters_and_switch_to_native(desktop, tmp_path):
+    from test_project import publication
+
+    path = publication(tmp_path)
+    browser = desktop.results
+    browser.open_history(path)
+    assert browser.study and browser.model.rowCount() == 2
+    browser.filters["object_id"].setCurrentText("saturn")
+    assert browser.model.rowCount() == 1 and browser.model.rows[0]["recording"] == "a"
+    browser.names.setCurrentText("Summary")
+    assert (
+        browser.model.rowCount() == 1
+        and not browser.filters["recording_id"].isEnabled()
+    )
+    (path.parent / "scores.csv").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="checksum"):
+        browser.artifact("scores.csv")
+    browser.open_history(path)
+    assert "Could not verify" in browser.message.text()
+    result = invoke(tmp_path, "analyze", "--registry", desktop.registry.path, "--all")
+    browser.open(Path(result.stdout.strip()))
+    assert browser.study is None and browser.names.currentText() == "Measurements"
+    browser.filters["recording_id"].setCurrentText("first")
+    assert {row["recording_id"] for row in browser.model.rows} == {"first"}
+
+
+def test_batch_scope_separates_sessions_objects_and_roles(desktop, panel, tmp_path):
+    from test_project import project
+
+    from astronomical_frame_selection.domain import DatasetRole, RecordingId
+    from astronomical_frame_selection.storage.project import add_recording, add_session
+
+    reg, _ = project(tmp_path)
+    reg = add_session(reg, "moon", "next")
+    reg = add_session(reg, "jupiter", "s")
+    for obj, session, name, role in [
+        ("moon", "s", "b", "main"),
+        ("moon", "s", "pilot", "pilot"),
+        ("moon", "next", "c", "main"),
+        ("jupiter", "s", "d", "main"),
+    ]:
+        reg = add_recording(reg, RecordingId(obj, session, name), DatasetRole(role), {})
+    desktop.display_project(reg)
+    for index, count in [(2, 2), (3, 3), (1, 5)]:
+        panel.scope.setCurrentIndex(index)
+        panel.validate_button.click()
+        until(lambda: panel.job is None)
+        assert f"Inspected {count} recordings" in panel.log.toPlainText()
+    desktop.tree.setCurrentItem(desktop.tree.topLevelItem(0).child(1))
+    assert desktop.record is None and not desktop.import_button.isEnabled()

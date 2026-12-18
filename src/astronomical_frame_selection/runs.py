@@ -517,7 +517,7 @@ def analyze_and_save(
 
 def run_profile(
     path: Path,
-    recording: str | RecordingId | None,
+    recording: str | RecordingId | tuple[RecordingId, ...] | None,
     output_root: Path,
     progress: Callable[[Progress], None],
     cancel: Event,

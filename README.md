@@ -17,6 +17,16 @@ uv sync --locked --no-dev --extra gui
 
 For a command-line installation only, use `uv sync --locked --no-dev`. Keep the source folder with its editable installation. The app requires no private data, external study scripts or research documents.
 
+## Create a project on the desktop
+
+1. In **Stack review**, select **New project…** and choose a new JSON filename in a writable study folder. Confirm the expected retention percentages. The form accepts distinct whole percentages including 100 and starts both roles with the same list. Existing projects can have separate lists per role.
+2. Select **Add session…**, choose or type an object ID and give the session an ID. Use **Add recording…** to select the session, enter a recording ID and choose main or pilot. Date, equipment, optics, camera settings and counts are optional. Open **Recording details…** to inspect source information and reasons for unknown values.
+3. Select the recording and choose **Import TIFFs…** → **Select TIFF files…**. Use unsharpened, uncompressed RGB16 TIFF stacks from that recording with the same geometry, alignment, scale and processing. Check each proposed mapping against your stacking settings. A numeric filename suffix can suggest a percentage. Select the correct file for each row and enter actual contributor counts only when known. Hover over the filename or digest for the full path or SHA-256.
+4. Select **Save** to link the mapped files. Resolve conflicts and review any warnings about reused files, identical copies or missing percentages. Only mapped files are registered. Import uses relative links for files inside the project folder and absolute links otherwise. Keep linked files in place. Adding a missing variant preserves existing rectangles and requires a fresh review.
+5. Follow [Desktop stack review](#desktop-stack-review), then [Desktop execution and results](#desktop-execution-and-results). For Jupiter and Saturn see [Planetary analysis](#planetary-analysis). Lunar projects support intake, review and diagnostics. The planetary metrics exclude the Moon.
+
+The project controls append sessions, recordings and missing variants. They do not overwrite existing assignments. The registry also supports the manual format below for CLI use.
+
 ## Prepare your own files
 
 1. Create a writable study folder outside the checkout. Save one uncompressed unsigned 16-bit RGB TIFF per setting. Use the same dimensions, alignment, image scale and processing for each recording.
@@ -73,7 +83,7 @@ All three save actions update the registry in place. Keep other editors closed w
 ## Desktop execution and results
 
 1. In **Stack review**, select the recording and save or discard any ROI edits. Reopen the registry if it has changed on disk.
-2. In **Validate and analyze**, choose the current recording or all recordings. For a valid empty registry, only **All recordings** is available for execution. **Validate** inspects the registry, TIFF headers, SHA-256, duplicate inputs, geometry and stored reviews. It leaves the output folder untouched.
+2. In **Validate and analyze**, choose the current recording, its session and role, its object and role across sessions, or all recordings. Session and object selections stay within the current object. Results remain separated by session. For a valid empty registry, only **All recordings** is available for execution. **Validate** inspects the registry, TIFF headers, SHA-256, duplicate inputs, geometry and stored reviews. It leaves the output folder untouched.
 3. Choose an output folder (default `results/` under the working directory) and select **Analyze and save**. Check the selected profile before starting. The GUI and CLI share one analysis engine.
 4. The progress bar refers to the current stage. **Cancel** requests a stop at a checkpoint. Wait for the final status before closing. A cancelled analysis can contain measurements and only some of the exports. **View saved run** opens the finished or cancelled analysis.
 5. To reopen a historical CLI or desktop run, use **Saved runs** even without a registry. Choose **Browse output folder** and select a run ID, or open its `run.json`. Check the status, findings and saved inputs. Select a table and filter by ID, metric or reason. Pareto rows appear only when the saved run includes front membership.
@@ -82,6 +92,14 @@ All three save actions update the registry in place. Keep other editors closed w
 Changing the registry, recording, ROI, scope, profile or output folder resets the execution status and **View saved run** shortcut. Existing runs remain available under **Saved runs**.
 
 The browser checks new exports against the SHA-256 values in their snapshot before preview or copy. Missing or mismatched files leave the saved tables accessible. Older snapshots have no checksums. The browser checks their CSV headers, row counts and run IDs and flags their figures as unverified.
+
+## Inspect results and historical evidence
+
+**Saved runs** → **Tables and exclusions** offers object, session, recording and role filters where the table has those fields. Text search applies within the selection. Session rows report the median, minimum, maximum, positive, negative and exact zero counts of available paired changes. The count is the number of contributing recordings. Blank statistics indicate no values. Front recurrence uses the numerator and eligible count. Object rows keep the session IDs. CSV exports retain the same statistics.
+
+**Saved runs** → **Import verified results…** opens a historical D74 publication in place. Select its `manifest.json`. Keep the original layout with the publication two directories below the project root and the companion `D74-evidence.zip` at the relative path recorded in the manifest. This optional viewer checks the supplied manifest against the ZIP, every archived member and the published CSV, PNG and PDF copies. Use a trusted manifest. The checks establish file consistency, not authorship.
+
+View **Scores** and **Summary**, preview the figure or inspect the original run ID and provenance. The viewer distinguishes external study-script results from native application runs. It reads no source TIFFs, extracts no archive files and creates no replacement run. **Copy export to folder…** checks the selected published file again before copying it to a new destination.
 
 ## Planetary analysis
 

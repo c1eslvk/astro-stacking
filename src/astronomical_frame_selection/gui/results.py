@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..reporting.tables import COLUMNS
+from ..storage.history import PUBLISHED, HistoricalStudy, read_history
 from ..storage.paths import io_path
 
 
@@ -49,7 +50,14 @@ class Evidence(QAbstractTableModel):
 
     def show_rows(self, name: str, rows: list[dict]) -> None:
         self.beginResetModel()
-        self.fields = COLUMNS[name].split()[1:]  # Run identity stays above the table.
+        # Run identity stays above the table. Preserve older table schemas.
+        self.fields = (
+            COLUMNS[name].split()[1:]
+            if name in COLUMNS
+            else [key for key in rows[0] if key != "run_id"]
+            if rows
+            else []
+        )
         self.rows = rows
         self.endResetModel()
 
@@ -66,7 +74,7 @@ class Evidence(QAbstractTableModel):
             Qt.ItemDataRole.DisplayRole,
             Qt.ItemDataRole.ToolTipRole,
         ):
-            return display(self.rows[index.row()][self.fields[index.column()]])
+            return display(self.rows[index.row()].get(self.fields[index.column()]))
         return None
 
     def headerData(
@@ -101,6 +109,7 @@ class Results(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.saved: dict = {}
+        self.study: HistoricalStudy | None = None
         self.directory: Path | None = None
         layout = QVBoxLayout(self)
         navigation = QHBoxLayout()
@@ -114,6 +123,9 @@ class Results(QWidget):
         navigation.addWidget(browse)
         navigation.addWidget(self.history, 1)
         navigation.addWidget(choose)
+        historical = QPushButton("Import verified results…")
+        historical.clicked.connect(self.choose_history)
+        navigation.addWidget(historical)
         layout.addLayout(navigation)
         self.message = QLabel()
         self.title = QLabel("Open a saved CLI or desktop run.")
@@ -149,6 +161,23 @@ class Results(QWidget):
         tools.addWidget(self.search, 1)
         tools.addWidget(self.count)
         column.addLayout(tools)
+        scope = QHBoxLayout()
+        self.filters = {}
+        for caption, key in (
+            ("Object", "object_id"),
+            ("Session", "session_id"),
+            ("Recording", "recording_id"),
+            ("Role", "role"),
+        ):
+            box = QComboBox()
+            box.setSizeAdjustPolicy(
+                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            )
+            box.currentIndexChanged.connect(self.show_table)
+            scope.addWidget(QLabel(caption))
+            scope.addWidget(box, 1)
+            self.filters[key] = box
+        column.addLayout(scope)
         self.table = QTableView()
         self.table.setModel(self.filtered)
         self.table.setAlternatingRowColors(True)
@@ -186,6 +215,44 @@ class Results(QWidget):
         layout.addLayout(files)
         self.tabs.setEnabled(False)
         self.copy.setEnabled(False)
+
+    def choose_history(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Select the D74 publication manifest", "", "Manifest (manifest.json)"
+        )
+        if path:
+            self.open_history(Path(path))
+
+    def open_history(self, path: Path) -> None:
+        try:
+            study = read_history(path)
+        except (ValueError, OSError) as error:
+            self.message.setText(f"Could not verify {path}: {error}")
+            return
+        self.study = study
+        self.saved = {}
+        self.history.setCurrentIndex(-1)
+        self.directory = path.parent
+        self.title.setText(
+            f"Historical D74 · {study.manifest['run']} · read only\n{path}"
+        )
+        self.message.clear()
+        self.summary.setPlainText(
+            "Original measurements from a separate study script. No stacks were reprocessed.\n"
+            f"SHA-256 verified against the supplied manifest · {len(study.manifest['sha256'])} archived files and four published copies.\n"
+            f"{len(study.tables['scores'])} stacks · {len(study.tables['summary'])} session summary rows\n"
+            "Scores include within-recording changes and Pareto membership. In Summary, n is the denominator for front_count."
+        )
+        self.context.setPlainText(
+            json.dumps(
+                dict(
+                    manifest=study.manifest, start=study.start, complete=study.complete
+                ),
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+        self.present(list(PUBLISHED))
 
     def choose(self) -> None:
         name, _ = QFileDialog.getOpenFileName(
@@ -283,6 +350,7 @@ class Results(QWidget):
             self.message.setText(f"Could not open {directory}: {error}")
             self.history.setCurrentIndex(-1)
             return
+        self.study = None
         self.saved = saved
         self.directory = directory
         title = f"{saved['status'].upper()}   ·   {saved['run_id']}\n{directory}"
@@ -292,17 +360,25 @@ class Results(QWidget):
         self.message.clear()
         self.summary.setPlainText("\n".join(overview))
         self.context.setPlainText(context)
-        self.search.clear()
-        self.names.setCurrentIndex(0)
-        self.show_table()
-        self.tabs.setEnabled(True)
-        self.tabs.setCurrentIndex(0)
         exports = [
             name
             for name in saved["artifacts"]
             if name in {f"{k}.csv" for k in COLUMNS}
             or re.fullmatch(r"figure-[0-9]{4,}\.(png|pdf)", name)
         ]
+        self.present(exports)
+
+    def present(self, exports: list[str]) -> None:
+        self.search.clear()
+        self.names.blockSignals(True)
+        self.names.clear()
+        self.names.addItems(
+            [key.capitalize() for key in (self.study.tables if self.study else COLUMNS)]
+        )
+        self.names.blockSignals(False)
+        self.show_table(reset=True)
+        self.tabs.setEnabled(True)
+        self.tabs.setCurrentIndex(0)
         self.artifacts.clear()
         self.artifacts.addItems(exports)
         self.copy.setEnabled(bool(exports))
@@ -310,9 +386,36 @@ class Results(QWidget):
         self.figures.addItems([name for name in exports if name.endswith(".png")])
         self.tabs.setTabEnabled(2, bool(self.figures.count()))
 
-    def show_table(self) -> None:
+    def show_table(self, *_, reset: bool = False) -> None:
         name = self.names.currentText().lower()
-        self.model.show_rows(name, self.saved.get("tables", {}).get(name, []))
+        tables = self.study.tables if self.study else self.saved.get("tables", {})
+        rows = tables.get(name, [])
+        aliases = (
+            {
+                "object_id": "planet",
+                "session_id": "session",
+                "recording_id": "recording",
+            }
+            if self.study
+            else {}
+        )
+        for key, box in self.filters.items():
+            field = aliases.get(key, key)
+            current = None if reset else box.currentData()
+            items = sorted(
+                {str(row[field]) for row in rows if row.get(field) is not None}
+            )
+            box.blockSignals(True)
+            box.clear()
+            box.addItem("All")
+            for item in items:
+                box.addItem(item, item)
+            box.setEnabled(bool(items))
+            if current in items:
+                box.setCurrentIndex(items.index(current) + 1)
+                rows = [row for row in rows if str(row.get(field)) == current]
+            box.blockSignals(False)
+        self.model.show_rows(name, rows)
         self.table.resizeColumnsToContents()
         for i in range(self.model.columnCount()):
             self.table.setColumnWidth(i, max(56, self.table.columnWidth(i) + 18))
@@ -329,7 +432,13 @@ class Results(QWidget):
         if path.is_symlink() or not path.is_file():
             raise OSError(f"Unavailable export: {name}")
         data = path.read_bytes()
-        if "export_sha256" in self.saved:
+        if self.study:
+            if (
+                self.study.manifest["published"].get(name)
+                != hashlib.sha256(data).hexdigest()
+            ):
+                raise ValueError(f"Export checksum mismatch: {name}")
+        elif "export_sha256" in self.saved:
             hashes = self.saved["export_sha256"]
             if (
                 not isinstance(hashes, dict)
@@ -339,7 +448,14 @@ class Results(QWidget):
         elif name.endswith(".csv"):
             table = Path(name).stem
             rows = csv.reader(StringIO(data.decode("utf-8"), newline=""), strict=True)
-            if next(rows, None) != COLUMNS[table].split():
+            header = next(rows, None)
+            columns = COLUMNS[table].split()
+            legacy = [
+                c
+                for c in columns
+                if c not in {"minimum", "maximum", "positive", "negative", "zero"}
+            ]
+            if header not in (columns, legacy):
                 raise ValueError(f"Unexpected CSV header: {name}")
             count = 0
             for row in rows:
@@ -375,7 +491,13 @@ class Results(QWidget):
         target = io_path(Path(folder)) / name
         created = False
         try:
-            for marker in ("run.json", "run.json.part", "run.log.part", "run.log"):
+            for marker in (
+                "run.json",
+                "run.json.part",
+                "run.log.part",
+                "run.log",
+                "manifest.json",
+            ):
                 if (target.parent / marker).exists():
                     raise ValueError("Choose a destination outside a run directory.")
             data = self.artifact(name)

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..domain import RecordingId, Registry
+from ..storage.registry import resolve_scope
 from ..workflow import Progress, validate
 
 
@@ -33,7 +34,7 @@ class Operation(QThread):
     def __init__(
         self,
         registry: Registry,
-        recording: RecordingId | None,
+        recording: RecordingId | tuple[RecordingId, ...] | None,
         output: Path | None,
         profile: str,
     ) -> None:
@@ -145,7 +146,14 @@ class RunPanel(QWidget):
         form = QVBoxLayout(self.controls)
         form.setContentsMargins(0, 0, 0, 0)
         self.scope = QComboBox()
-        self.scope.addItems(["Current recording", "All recordings"])
+        self.scope.addItems(
+            [
+                "Current recording",
+                "All recordings",
+                "Current session and role",
+                "Current object and role",
+            ]
+        )
         form.addWidget(self.scope)
         self.profile = QComboBox()
         self.profile.addItem("Diagnostic · red-channel means", "diagnostic")
@@ -216,7 +224,7 @@ class RunPanel(QWidget):
         if registry and recording:
             text = f"{registry.path}\nCurrent recording   ·   {label(recording)}"
         elif registry:
-            text = f"{registry.path}\nNo recordings. Choose All recordings to process the empty registry."
+            text = f"{registry.path}\nNo recording selected. Choose a recording or use All recordings."
         if dirty:
             text += "\nSave or discard ROI changes before starting."
         self.source.setText(text)
@@ -261,7 +269,19 @@ class RunPanel(QWidget):
         if analyze and not self.root.text().strip():
             self.status.setText("Choose an output folder.")
             return
-        recording = self.recording if self.scope.currentIndex() == 0 else None
+        scope = self.scope.currentIndex()
+        recording = self.recording if scope == 0 else None
+        description = label(recording) if recording else "All recordings"
+        if scope in (2, 3):
+            (current,) = resolve_scope(self.registry, recording=self.recording)
+            recording = tuple(
+                r.id
+                for r in resolve_scope(self.registry, all_recordings=True)
+                if r.id.object_id == current.id.object_id
+                and r.role == current.role
+                and (scope == 3 or r.id.session_id == current.id.session_id)
+            )
+            description = f"{self.scope.currentText()} · {current.role.value} · {len(recording)} recordings"
         output = Path(self.root.text()) if analyze else None
         self.directory = None
         self.view.setEnabled(False)
@@ -275,9 +295,7 @@ class RunPanel(QWidget):
         self.busy.emit(True)
         self.status.setText("Starting analysis…" if analyze else "Starting validation…")
         self.bar.setRange(0, 0)
-        self.log.setPlainText(
-            f"{self.registry.path}\n{label(recording) if recording else 'All recordings'}"
-        )
+        self.log.setPlainText(f"{self.registry.path}\n{description}")
         job.start()
 
     @Slot(object)

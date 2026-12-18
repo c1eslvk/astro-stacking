@@ -197,7 +197,7 @@ def _load_registry(path: Path, expected_sha256: str | None) -> Registry:
 
 def validate(
     path: Path,
-    recording: str | RecordingId | None,
+    recording: str | RecordingId | Sequence[str | RecordingId] | None,
     cancel: Event,
     progress: Callable[[Progress], None],
     *,

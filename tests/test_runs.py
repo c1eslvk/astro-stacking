@@ -76,7 +76,14 @@ def test_historical_exports(tmp_path):
     assert rows(directory, "measurements")[0]["value"] == "501.0"
     assert rows(directory, "eligibility")[0]["eligible"] == "True"
     assert rows(directory, "pareto")[0]["on_front"] == "False"
-    assert rows(directory, "sessions")[0]["value"] == "1/2"
+    summary = rows(directory, "sessions")[0]
+    assert summary["value"] == "1/2"
+    assert (float(summary["minimum"]), float(summary["maximum"])) == (-399, 400)
+    assert (summary["negative"], summary["positive"], summary["zero"]) == (
+        "1",
+        "1",
+        "0",
+    )
     assert rows(directory, "objects")[0]["selected_recording_count"] == "2"
     assert data["tables"]["sessions"][0]["value"] == dict(numerator=1, denominator=2)
     assert rows(directory, "sessions")[-1]["numerator"] == "1"
