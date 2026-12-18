@@ -30,6 +30,8 @@ from PySide6.QtWidgets import (
 from ..reporting.tables import COLUMNS
 from ..storage.history import PUBLISHED, HistoricalStudy, read_history
 from ..storage.paths import io_path
+from ..storage.recommendations import from_history, from_snapshot
+from .recommendations import Recommendations
 
 
 def display(value: object) -> str:
@@ -206,6 +208,8 @@ class Results(QWidget):
         self.context = QPlainTextEdit()
         self.context.setReadOnly(True)
         self.tabs.addTab(self.context, "Saved inputs and provenance")
+        self.recommendations = Recommendations()
+        self.tabs.addTab(self.recommendations, "Recommendations")
         files = QHBoxLayout()
         self.artifacts = QComboBox()
         self.copy = QPushButton("Copy export to folder…")
@@ -369,6 +373,9 @@ class Results(QWidget):
         self.present(exports)
 
     def present(self, exports: list[str]) -> None:
+        self.recommendations.populate(
+            from_history(self.study) if self.study else from_snapshot(self.saved)
+        )
         self.search.clear()
         self.names.blockSignals(True)
         self.names.clear()

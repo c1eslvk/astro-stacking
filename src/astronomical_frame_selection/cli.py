@@ -89,11 +89,35 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
                 default=Path("results"),
                 help="Parent directory for saved runs (default: results)",
             )
+    from .analysis.recommendations import DEFAULT, Strategy
+
+    choice = commands.add_parser(
+        "recommend",
+        help="Compare verified saved scores without rescoring.",
+        allow_abbrev=False,
+    )
+    choice.add_argument(
+        "source", type=Path, help="Run directory, run.json or D74 manifest.json"
+    )
+    choice.add_argument(
+        "--strategy", choices=list(Strategy), type=Strategy, default=Strategy.BALANCED
+    )
+    choice.add_argument(
+        "--tolerance",
+        type=float,
+        default=float(DEFAULT),
+        help="Balanced loss in percent (default 5)",
+    )
+    choice.add_argument("--output", type=Path, help="New CSV path (default stdout)")
     try:
         tokens, parents = _selector_args(sys.argv[1:] if argv is None else argv)
     except SelectionError as error:
         parser.error(str(error))
     args = parser.parse_args(tokens)
+    if args.command == "recommend":
+        if not 0 <= args.tolerance <= 100:
+            parser.error("Tolerance must be between 0 and 100 percent.")
+        return args
     if args.recording:
         ids = parents + args.recording
         if len(args.recording) != 1 or any(not item.strip() for item in ids):
@@ -218,6 +242,32 @@ def _analyze(args: argparse.Namespace, cancel: Event) -> int:
     return 1 if run["diagnostics"].get("verification_failures") else 0
 
 
+def _recommend(args: argparse.Namespace) -> int:
+    from .reporting.recommendations import export, report
+    from .runs import read_run
+    from .storage.history import read_history
+    from .storage.recommendations import from_history, from_snapshot
+
+    path = args.source
+    try:
+        if path.name == "manifest.json":
+            groups = from_history(read_history(path))
+        else:
+            groups = from_snapshot(
+                read_run(path.parent if path.name == "run.json" else path)
+            )
+        data = report(groups, args.strategy, args.tolerance)
+        if args.output:
+            export(args.output, data)
+            print(args.output)
+        else:
+            print(data.replace("\r\n", "\n"), end="")
+    except ValueError as error:
+        print(f"afs: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     # Windows pipes otherwise default to a legacy code page, even for valid paths.
     for stream in (sys.stdout, sys.stderr):
@@ -228,6 +278,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         ):
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     args = _arguments(argv)
+    if args.command == "recommend":
+        try:
+            return _recommend(args)
+        except OSError as error:
+            print(f"afs: {error}", file=sys.stderr)
+            return 1
     cancel = Event()
 
     def interrupt(signum: int, frame: FrameType | None) -> None:

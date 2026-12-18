@@ -539,3 +539,44 @@ def test_batch_scope_separates_sessions_objects_and_roles(desktop, panel, tmp_pa
         assert f"Inspected {count} recordings" in panel.log.toPlainText()
     desktop.tree.setCurrentItem(desktop.tree.topLevelItem(0).child(1))
     assert desktop.record is None and not desktop.import_button.isEnabled()
+
+
+def test_interactive_recommendations(desktop, tmp_path, monkeypatch):
+    from test_planetary import planet_fixture
+
+    from astronomical_frame_selection.gui.recommendations import Comparison
+
+    path = planet_fixture(tmp_path / "planet", color=True)
+    directory = runs.run_profile(
+        path, None, tmp_path, lambda e: None, Event(), profile="planetary"
+    )
+    browser = desktop.results
+    browser.open(directory)
+    panel = browser.recommendations
+    desktop.tabs.setCurrentWidget(browser)
+    browser.tabs.setCurrentWidget(panel)
+    QApplication.processEvents()
+    assert panel.table.rowCount() == 6, panel.summary.text()
+    assert (
+        panel.limit.value() == 5 and len(panel.canvas.figure.axes[0].collections) == 6
+    )
+    pair = Comparison(panel, panel.groups[0], 0, 1)
+    assert all(v.pixels is not None for v in pair.views)
+    pair.load(1, panel.groups[0].points[0].path)
+    assert pair.views[1].pixels is None
+    pair.close()
+    monkeypatch.setattr(
+        "astronomical_frame_selection.gui.recommendations.decode_tiff",
+        lambda *a, **k: pytest.fail("Unexpected TIFF access"),
+    )
+    panel.strategy.setCurrentIndex(1)
+    assert not panel.limit.isEnabled()
+    panel.strategy.setCurrentIndex(0)
+    panel.limit.setValue(2.5)
+    assert "2.5%" in panel.summary.text()
+    output = tmp_path / "gui.csv"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(output), ""))
+    panel.save.click()
+    result = invoke(tmp_path, "recommend", directory, "--tolerance", "2.5")
+    assert result.returncode == 0, result.stderr
+    assert output.read_text(encoding="utf-8") == result.stdout

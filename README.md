@@ -2,7 +2,7 @@
 
 Compare unsharpened RGB16 TIFF stacks from the same recording at different frame retention settings. Review matching regions side by side, validate a collection and export measurements, tables and plots. Stacking takes place in external software.
 
-**Analysis profiles.** Both interfaces default to diagnostic red-channel means over the whole stack and each verified detail region. Choose [Planetary](#planetary-analysis) for independently checked disk sharpness and residual variation, paired changes and Pareto fronts. Neither profile automatically chooses a single best stack.
+**Analysis profiles.** Both interfaces default to diagnostic red-channel means over the whole stack and each verified detail region. Choose [Planetary](#planetary-analysis) for independently checked disk sharpness and residual variation, paired changes, Pareto fronts and [stack recommendations](#stack-recommendations).
 
 ## Install on Windows
 
@@ -115,6 +115,31 @@ Both metrics use binary64 intensity `0.2126 R + 0.7152 G + 0.0722 B` in stored R
 A second implementation indexes the same decoded pixels separately, uses scalar filter sums, orthogonal projection and enumeration of pixel pairs. It checks intermediate arrays and scores against the larger of the absolute tolerance and the relative tolerance times the larger magnitude. Changes allow the sum of both score tolerances plus one unit in the last place per subtraction. These limits apply only to verification. Both paths share the TIFF decoder and reviewed coordinates.
 
 Inspect `run.json` for metric settings, tolerance pairs, six squared components, stage counts, maximum discrepancies and both calculations. A failed check withholds the affected score or change and blocks the full front. Other verified pairs remain available. Check `diagnostics` for verified scores, verified changes (including the reference) and failures. A completed run can include exclusions.
+
+## Stack recommendations
+
+1. Open a completed planetary run or a verified D74 publication under **Saved runs**. Choose **Recommendations** and a recording. The star marks the suggested point. The table identifies every tied stack, other front members and dominated alternatives. Hover over a rounded number for the stored value.
+2. Select a strategy. **Balanced** starts at 5%. Change **Allowed S loss** from 0 to 100% to update the choice immediately. The sensitivity line always shows Balanced at 0, 1, 2, 5 and 10%. These actions use saved values only.
+3. Select an alternative row and click **Compare recommendation with selected row…**. Both selectors are editable through their lists. Scroll to zoom and right-drag to pan both images together. For historical or relocated files use **Locate TIFF…** on each side. The viewer checks the saved SHA-256 before decoding. Missing images do not affect decisions.
+4. Choose **Export all…** to save a new CSV outside the run or publication. This includes all recordings at the current preference and the five Balanced sensitivity settings for each eligible recording. Existing snapshots, figures and measurements remain unchanged.
+
+The A24 rule uses the verified front of each complete main Jupiter or Saturn recording independently. Missing verification, incomplete settings, failed checks or inconsistent membership withhold the choice. Diagnostics, pilots and lunar stacks have no recommendation. The application preserves exact ties and uses unrounded values.
+
+| Strategy | Decision on the front |
+|---|---|
+| Maximum sharpness | Highest S, then lowest N |
+| Balanced | Lowest N with S ≥ Smax × (1 − t/100), including equality at the chosen tolerance t |
+| Minimum noise | Lowest N, then highest S |
+
+The threshold compares the exact binary scores with the decimal preference. The tolerance expresses an acceptable change in gradient strength and has no perceptual calibration. Relative to the maximum-sharpness choice, S loss is 100 × (Smax − S) / Smax, blank when Smax is zero. ΔN is N minus the baseline N in code units. Negative ΔN indicates a lower noise proxy. These comparisons use a different baseline from the original 100% paired changes.
+
+Run the same selection from PowerShell with a saved run directory, its `run.json` or a verified D74 `manifest.json`.
+
+```powershell
+.\.venv\Scripts\afs.exe recommend 'D:\MyStudy\results\RUN_ID' --strategy balanced --tolerance 5 --output choices.csv
+```
+
+Other strategy names are `maximum-sharpness` and `minimum-noise`. Omit `--output` to print UTF-8 CSV. Filter `scenario=selection` and `status=recommended` for current choices. Rows marked `alternative` retain the scores and front flag. An `unavailable` row gives the reason for withholding a recommendation. The run ID, object, session, recording and role identify the source.
 
 ## Command line
 
