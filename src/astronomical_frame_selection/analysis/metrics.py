@@ -12,6 +12,7 @@ from ..domain import (
     ImageSize,
     Measurement,
     Reason,
+    RecordingId,
     Region,
     RegionPurpose,
     RegistryStack,
@@ -37,6 +38,10 @@ class MetricDefinition:
     function: MetricFunction
     defaults: Parameters
     validate: Callable[[Parameters], None]
+    check_support: Callable[[RecordingId, Sequence[Region]], Reason | None] | None = (
+        None
+    )
+    required_size: ImageSize | None = None
 
 
 @dataclass(frozen=True)
@@ -78,6 +83,10 @@ class MetricCatalog:
                 raise ConfigurationError(
                     f"{key}: expected a metric function and a parameter validator"
                 )
+            if definition.check_support is not None and not callable(
+                definition.check_support
+            ):
+                raise ConfigurationError(f"{key}: expected a support check")
             self._definitions[key] = replace(
                 definition, defaults=MappingProxyType(dict(definition.defaults))
             )
@@ -122,6 +131,8 @@ def _evaluate(
     pixels: NDArray[np.uint16],
     size: ImageSize,
     region: Region | None,
+    recording: RecordingId,
+    applicable: Sequence[Region],
 ) -> int | float | Reason:
     purpose = metric.definition.purpose
     if region is None and purpose is not None:
@@ -130,6 +141,12 @@ def _evaluate(
         source = pixels if region is None else pixels[region.slices(size)]
     except ValueError as error:
         return Reason("roi_out_of_bounds", str(error))
+    required = metric.definition.required_size
+    if required is not None and required != size:
+        return Reason("incompatible_geometry", f"Expected {required}, got {size}.")
+    if metric.definition.check_support is not None:
+        if failure := metric.definition.check_support(recording, applicable):
+            return failure
     working = source.astype(np.float64)
     working.setflags(write=False)
     value = metric.definition.function(working, region, metric.parameters)
@@ -183,7 +200,9 @@ def iter_measurements(
                 outcome=(
                     roi_unavailable
                     if roi_unavailable and definition.purpose is not None
-                    else _evaluate(metric, pixels, size, region)
+                    else _evaluate(
+                        metric, pixels, size, region, stack.id.recording, applicable
+                    )
                 ),
                 roi_id=region.region_id if region else None,
             )

@@ -1,3 +1,23 @@
+# Publish only the application, its tests and installation files.
+# New top-level paths require an explicit inclusion here.
+/*
+!/.gitignore
+!/.python-version
+!/README.md
+!/pyproject.toml
+!/uv.lock
+!/src/
+!/tests/
+
+# Local project records and support tools stay on the author's machine.
+/docs/
+/thesis/
+/scripts/
+/.agents/
+/AGENTS.md
+/PROJECT_STATUS.md
+/README.local.md
+
 # Virtual environments and Python caches
 .venv/
 .venv-*/
