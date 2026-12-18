@@ -64,6 +64,7 @@ class Operation(QThread):
                 self.details = (
                     f"{self.directory}\n{saved['elapsed_seconds']:.2f} s"
                     f"   ·   Findings {diagnostics['findings']}"
+                    f"   ·   Warnings {diagnostics['warnings']}"
                     f"   ·   Unavailable measurements {diagnostics['unavailable_measurements']}"
                     f"   ·   Excluded purposes {diagnostics['excluded_purposes']}"
                 )
@@ -74,7 +75,7 @@ class Operation(QThread):
             self.details = traceback.format_exc()
 
     def inspect(self) -> None:
-        count = findings = 0
+        count = findings = warnings = 0
         for record, check in validate(
             self.path,
             self.recording,
@@ -84,14 +85,17 @@ class Operation(QThread):
         ):
             count += 1
             findings += len(check.findings)
+            warnings += len(check.warnings)
             lines = [
                 f"{label(record.id)}   [{record.role}]   Headers {len(check.headers)}/{len(record.stacks)}   ROI verified {check.verified}"
             ]
+            for warning in check.warnings:
+                lines.append(f"  Warning {warning.code} — {warning.explanation}")
             for finding in check.findings:
                 lines.append(f"  {finding.reason.code} — {finding.reason.explanation}")
             self.inspected.emit("\n".join(lines))
         self.status = "cancelled" if self.cancel.is_set() else "complete"
-        self.details = f"Inspected {count} recordings   ·   {findings} findings   ·   No files written"
+        self.details = f"Inspected {count} recordings   ·   Findings {findings}   ·   Warnings {warnings}   ·   No files written"
 
 
 class RunPanel(QWidget):
@@ -124,7 +128,7 @@ class RunPanel(QWidget):
         form.addLayout(row)
         layout.addWidget(self.controls)
         note = QLabel(
-            "Validate checks registry entries, TIFF headers, geometry and saved ROI reviews without decoding images. Analyze saves diagnostic red-channel means for stacks and verified detail regions. Scientific metrics await pilot approval."
+            "Validate checks TIFF headers, SHA-256, duplicate inputs, geometry and saved ROI reviews without decoding images. Choose All recordings to check for reuse across recordings. Analyze saves diagnostic red-channel means."
         )
         note.setWordWrap(True)
         layout.addWidget(note)

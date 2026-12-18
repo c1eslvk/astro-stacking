@@ -326,7 +326,15 @@ class ReviewWindow(QMainWindow):
                 )
             self.load_pane(n)
         self.findings.setPlainText(
-            "\n".join(map(finding_label, self.check.findings))
+            "\n".join(
+                [
+                    *map(finding_label, self.check.findings),
+                    *(
+                        f"Warning {w.code} — {w.explanation}"
+                        for w in self.check.warnings
+                    ),
+                ]
+            )
             or "No inspection findings."
         )
         self.statusBar().showMessage(

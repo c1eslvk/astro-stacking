@@ -251,6 +251,10 @@ class Results(QWidget):
                 overview.append(
                     f"\n{scope}   [{rec['role']}]   ROI verified {rec['inspection']['verified']}   Compared {rec['compared']}"
                 )
+                for warning in rec["inspection"].get("warnings", []):
+                    overview.append(
+                        f"  Warning {warning['code']} — {warning['explanation']}"
+                    )
                 for item in rec["findings"]:
                     reason = item["reason"]
                     stack = item.get("subject", {}).get("stack_id")

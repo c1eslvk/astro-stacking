@@ -12,7 +12,7 @@ from ..analysis.sharpness import SHARPNESS
 from ..domain import ImageSize, RecordingId, RegionPurpose, Registry, RegistryRecording
 from ..reporting.tables import encode
 from ..runs import configuration, read_run
-from ..storage.inspection import inspect_recording_inputs
+from ..storage.inspection import SourceIndex, inspect_recording_inputs
 from ..storage.tiff import StackReadError, decode_tiff
 from ..workflow import prepare_run
 from . import noise, scalar
@@ -130,7 +130,12 @@ def _changes(checks: Checks, run: dict, results: list[dict], reference: str) -> 
 
 
 def _record(
-    checks: Checks, run: dict, record: dict, rec: RegistryRecording, registry: Registry
+    checks: Checks,
+    run: dict,
+    record: dict,
+    rec: RegistryRecording,
+    registry: Registry,
+    source_index: SourceIndex,
 ) -> list[dict]:
     rectangle, scope = SUPPORT[rec.id]
     candidates = NOISE_CANDIDATES if checks.noise else CANDIDATES
@@ -139,8 +144,8 @@ def _record(
     if checks.noise:
         rectangle = NOISE_RECTANGLES[rec.id]
     identity = asdict(rec.id)
-    inspection = inspect_recording_inputs(registry, rec, fingerprint_inputs=True)
-    saved = record["inspection"]
+    inspection = inspect_recording_inputs(registry, rec, source_index=source_index)
+    saved = {"warnings": [], **record["inspection"]}
     checks.compare(
         identity,
         "inspection",
@@ -204,8 +209,12 @@ def _record(
         elif checks.noise and header.size != ImageSize(448, 448):
             failure = "incompatible_geometry"
         else:
+            declared = stack.metadata.get("tiff_sha256")
             checks.compare(
-                base, "input_sha256", header.sha256, stack.metadata["tiff_sha256"]
+                base,
+                "input_sha256",
+                header.sha256,
+                declared.lower() if isinstance(declared, str) else declared,
             )
             try:
                 rgb = decode_tiff(stack.path, expected_sha256=header.sha256)
@@ -306,6 +315,7 @@ def _verify(directory: Path, sources: Sources, checks: Checks) -> Path:
     expected = json.loads(json.dumps(configuration(settings), default=encode))
     checks.compare({}, "settings", run["settings"], expected)
     results = []
+    index = SourceIndex()
     for rec in records:
         saved = next(
             (r for r in run["recordings"] if r["recording"] == asdict(rec.id)), None
@@ -320,7 +330,7 @@ def _verify(directory: Path, sources: Sources, checks: Checks) -> Path:
             saved = dict(
                 inspection={}, role=None, findings=[], recording=asdict(rec.id)
             )
-        results.extend(_record(checks, run, saved, rec, settings.registry))
+        results.extend(_record(checks, run, saved, rec, settings.registry, index))
     for table in ("measurements", "comparisons"):
         expected_keys = [o["key"] for o in results if not o["absent"]]
         for row in run["tables"][table]:

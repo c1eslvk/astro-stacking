@@ -37,6 +37,7 @@ from .domain import (
 )
 from .storage.inspection import (
     RecordingInspection,
+    SourceIndex,
     StackHeader,
     inspect_recording_inputs,
 )
@@ -153,6 +154,7 @@ def validate(
     """Yield finished inspections only, without decoding images or creating a run."""
     registry = _load_registry(path, expected_sha256)
     records = _select(registry, recording)
+    sources = SourceIndex()
 
     def before_header(stack: RegistryStack, completed: int, total: int) -> None:
         event = Progress(
@@ -168,7 +170,7 @@ def validate(
             return
         try:
             inspection = inspect_recording_inputs(
-                registry, record, before_header=before_header
+                registry, record, source_index=sources, before_header=before_header
             )
         except _Cancelled:
             return
@@ -240,13 +242,14 @@ def execute_run(
             Progress("inspect_stack", stack.id.recording, completed, total, stack.id)
         )
 
+    sources = SourceIndex()
     for index, recording in enumerate(selected):
         try:
             checkpoint(Progress("inspect", recording.id, index, len(selected)))
             inspection = inspect_recording_inputs(
                 registry,
                 recording,
-                fingerprint_inputs=True,
+                source_index=sources,
                 before_header=before_header,
             )
         except _Cancelled as stop:

@@ -52,6 +52,14 @@ For a command-line installation only, use `uv sync --locked --no-dev`. Keep the 
 
 Relative image paths start at the JSON file's directory. Keep original TIFFs read-only. Use distinct recording IDs and avoid reusing one image under different IDs.
 
+## Input integrity
+
+Use **All recordings** or `afs validate --registry experiment.json --all` to check for reuse across the entire registry. A single-recording run checks only that recording. Validation reads the bytes of supported TIFFs for SHA-256 without decoding the image arrays.
+
+- To check against an original checksum, add `metadata.tiff_sha256` to the stack entry, for example `"metadata": {"tiff_sha256": "..."}`. Replace the placeholder with the 64 hexadecimal digits from a trusted copy. In PowerShell, use `(Get-FileHash -Algorithm SHA256 .\images\p25.tif).Hash`. An omitted or null value means no declared checksum.
+- A malformed or mismatched checksum excludes that stack. Check the original file and mapping before correcting the registry. A changed set may require renewed ROI review. The program never updates a declared checksum automatically.
+- One physical file assigned to different percentages in the same recording remains a conflict. Reuse across recordings and byte-identical copies at distinct paths produce review warnings identifying both entries. Warnings appear on later occurrences and do not automatically exclude measurements. Different TIFF encodings of the same pixels may have different file hashes.
+
 ## Desktop stack review
 
 1. Select a recording or stack in the experiment tree. Check the findings and ROI basis. The initial basis for a new selection defaults to a supported 100% stack when available. Choose an available alternative for an incomplete set.
@@ -65,7 +73,7 @@ All three save actions update the registry in place. Keep other editors closed w
 ## Desktop execution and results
 
 1. In **Stack review**, select the recording and save or discard any ROI edits. Reopen the registry if it has changed on disk.
-2. In **Validate and analyze**, choose the current recording or all recordings. For a valid empty registry, only **All recordings** is available for execution. **Validate** inspects the registry, TIFF headers, geometry and stored reviews. It leaves the output folder untouched.
+2. In **Validate and analyze**, choose the current recording or all recordings. For a valid empty registry, only **All recordings** is available for execution. **Validate** inspects the registry, TIFF headers, SHA-256, duplicate inputs, geometry and stored reviews. It leaves the output folder untouched.
 3. Choose an output folder (default `results/` under the working directory) and select **Analyze and save**. The GUI and CLI use the same red-channel diagnostics.
 4. The progress bar refers to the current stage. **Cancel** requests a stop at a checkpoint. Wait for the final status before closing. A cancelled analysis can contain measurements and only some of the exports. **View saved run** opens the finished or cancelled analysis.
 5. To reopen a historical CLI or desktop run, use **Saved runs** even without a registry. Choose **Browse output folder** and select a run ID, or open its `run.json`. Check the status, findings and saved inputs. Select a table and filter by ID, metric or reason. Pareto rows appear only when the saved run includes front membership.

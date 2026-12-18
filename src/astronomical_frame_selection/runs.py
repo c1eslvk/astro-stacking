@@ -381,6 +381,8 @@ def analyze_and_save(
                     compared=bool(record.eligibility),
                 )
             )
+            for warning in record.inspection.warnings:
+                logger.warning("inspect %s %s", record.recording, warning)
             for finding in record.findings:
                 logger.warning("inspect %s %s", record.recording, finding)
             for measurement in record.measurements:
@@ -440,6 +442,7 @@ def analyze_and_save(
         finally:
             data["diagnostics"] = {
                 "findings": sum(len(record.findings) for record in results),
+                "warnings": sum(len(record.inspection.warnings) for record in results),
                 "unavailable_measurements": sum(
                     not m.available for record in results for m in record.measurements
                 ),

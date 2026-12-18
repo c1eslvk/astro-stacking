@@ -350,14 +350,20 @@ def resolve_scope(
     return matches
 
 
+type SourceKey = Path | tuple[int, int]
+
+
 def inspect_recording(
-    registry: Registry, recording: RegistryRecording
+    registry: Registry,
+    recording: RegistryRecording,
+    *,
+    source_keys: dict[Path, SourceKey] | None = None,
 ) -> tuple[VariantFinding, ...]:
     """Inspect membership, source identity and file presence without opening images."""
     expected = registry.expected_percentages[recording.role]
     by_percent: dict[int | Decimal, list[RegistryStack]] = defaultdict(list)
     by_id: dict[StackId, list[RegistryStack]] = defaultdict(list)
-    by_source: dict[Path | tuple[int, int], list[RegistryStack]] = defaultdict(list)
+    by_source: dict[SourceKey, list[RegistryStack]] = defaultdict(list)
     findings = []
     for stack in recording.stacks:
         by_percent[stack.retained_percent].append(stack)
@@ -396,6 +402,8 @@ def inspect_recording(
                     (stack,),
                 )
             )
+        elif source_keys is not None:
+            source_keys[stack.path] = source_key
     for sources in by_source.values():
         if len({s.retained_percent for s in sources}) > 1:
             findings.append(

@@ -257,6 +257,20 @@ def test_sidecar_integrity_and_no_overwrite(saved):
         pilot.verify_saved(directory, sources)
 
 
+def test_verify_legacy_inspection_without_warnings(saved):
+    directory, sources, _, _ = saved
+    path = directory / "run.json"
+    legacy = json.loads(path.read_text(encoding="utf-8"))
+    for entry in legacy["recordings"]:
+        del entry["inspection"]["warnings"]
+    path.write_text(json.dumps(legacy), encoding="utf-8")
+    target = pilot.verify_saved(directory, sources)
+    assert (
+        json.loads((target / "verification.json").read_text(encoding="utf-8"))["status"]
+        == "checks_passed"
+    )
+
+
 def test_investigation_preserves_mismatches(saved):
     directory, sources, data, write = saved
     data["tables"]["measurements"][0]["value"] = 3.0

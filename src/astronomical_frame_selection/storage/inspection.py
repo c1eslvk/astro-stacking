@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from decimal import Decimal
@@ -18,7 +19,7 @@ from ..domain import (
     RoiSelection,
     VariantFinding,
 )
-from .registry import inspect_recording
+from .registry import SourceKey, inspect_recording
 from .tiff import StackReadError, TiffHeader, inspect_tiff
 
 
@@ -35,6 +36,60 @@ class RecordingInspection:
     roi: RoiSelection | None
     review_scope_sha256: str | None
     verified: bool
+    warnings: tuple[Reason, ...] = ()
+
+
+def _label(stack: RegistryStack) -> str:
+    rec = stack.id.recording
+    return (
+        f"{rec.object_id}/{rec.session_id}/{rec.recording_id}/{stack.id.stack_id} "
+        f"({stack.retained_percent}%, {stack.source_path!r})"
+    )
+
+
+class SourceIndex:
+    """Track first occurrences in one selection without reading TIFFs twice."""
+
+    def __init__(self) -> None:
+        self.files: dict[SourceKey, RegistryStack] = {}
+        self.contents: dict[str, tuple[SourceKey, RegistryStack]] = {}
+
+    def check_file(self, stack: RegistryStack, key: SourceKey) -> Reason | None:
+        first = self.files.setdefault(key, stack)
+        if first.id.recording != stack.id.recording:
+            return Reason(
+                "shared_recording_source",
+                f"Same file in different recordings: {_label(first)} and {_label(stack)}. Check the assignments.",
+            )
+        return None
+
+    def check_content(
+        self, stack: RegistryStack, key: SourceKey, digest: str
+    ) -> Reason | None:
+        first_key, first = self.contents.setdefault(digest, (key, stack))
+        if first_key != key:
+            return Reason(
+                "duplicate_content",
+                f"Different files have identical TIFF bytes: {_label(first)} and {_label(stack)}. Review the inputs.",
+            )
+        return None
+
+
+def _digest_failure(stack: RegistryStack, actual: str | None) -> Reason | None:
+    expected = stack.metadata.get("tiff_sha256")
+    if expected is None:
+        return None
+    if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected):
+        return Reason(
+            "invalid_tiff_sha256",
+            f"{_label(stack)}: tiff_sha256 must contain 64 hexadecimal digits. Check the registry.",
+        )
+    if expected.lower() != actual:
+        return Reason(
+            "tiff_sha256_mismatch",
+            f"{_label(stack)}: expected SHA-256 {expected}, found {actual}. Check the original file and registry before measuring.",
+        )
+    return None
 
 
 def _selection(data: dict) -> RoiSelection:
@@ -111,10 +166,14 @@ def inspect_recording_inputs(
     recording: RegistryRecording,
     *,
     fingerprint_inputs: bool = False,
+    source_index: SourceIndex | None = None,
     before_header: Callable[[RegistryStack, int, int], None] | None = None,
 ) -> RecordingInspection:
     """Inspect one registered recording without decoding or retaining pixel arrays."""
-    variants = inspect_recording(registry, recording)
+    index = source_index if source_index is not None else SourceIndex()
+    source_keys = {}
+    variants = inspect_recording(registry, recording, source_keys=source_keys)
+    warnings = []
     findings: list[Finding | VariantFinding] = list(variants)
     skipped = {
         s.path
@@ -135,13 +194,28 @@ def inspect_recording_inputs(
 
     headers = []
     candidates = [s for s in recording.stacks if s.path not in skipped]
-    for index, stack in enumerate(candidates):
+    for position, stack in enumerate(candidates):
         if before_header is not None:
-            before_header(stack, index, len(candidates))
+            before_header(stack, position, len(candidates))
+        key = source_keys[stack.path]
+        if warning := index.check_file(stack, key):
+            warnings.append(warning)
         try:
             header = inspect_tiff(
-                stack.path, fingerprint=fingerprint_inputs or roi is not None
+                stack.path,
+                fingerprint=(
+                    fingerprint_inputs
+                    or roi is not None
+                    or source_index is not None
+                    or stack.metadata.get("tiff_sha256") is not None
+                ),
             )
+            if header.sha256 is not None:
+                if warning := index.check_content(stack, key, header.sha256):
+                    warnings.append(warning)
+            if failure := _digest_failure(stack, header.sha256):
+                findings.append(Finding(stack.id, failure))
+                continue
             headers.append(StackHeader(stack, header))
         except StackReadError as error:
             findings.append(Finding(stack.id, error.reason))
@@ -219,4 +293,6 @@ def inspect_recording_inputs(
                     ),
                 )
             )
-    return RecordingInspection(tuple(headers), tuple(findings), roi, digest, verified)
+    return RecordingInspection(
+        tuple(headers), tuple(findings), roi, digest, verified, tuple(warnings)
+    )

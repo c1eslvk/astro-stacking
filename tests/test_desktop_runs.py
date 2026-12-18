@@ -53,6 +53,7 @@ def test_batch_validation_and_unsaved_guard(desktop, panel, tmp_path):
     assert panel.status.text() == "Validation complete"
     assert "Inspected 4 recordings" in log and "missing_variant" in log
     assert "pixel_decode_error" not in log and "unverified_roi" in log
+    assert "Warning duplicate_content" in log and "Warnings 1" in log
     assert not (tmp_path / "runs").exists() and not panel.view.isEnabled()
 
 
@@ -131,6 +132,8 @@ def test_equivalence_and_reopen_cli_history(desktop, panel, tmp_path, monkeypatc
     for key, rows in cli["tables"].items():
         assert gui["tables"][key] == [dict(row, run_id=gui["run_id"]) for row in rows]
     assert "pixel_decode_error" in browser.summary.toPlainText()
+    assert "Warning duplicate_content" in browser.summary.toPlainText()
+    assert "Warnings 1" in panel.log.toPlainText()
     path.write_text("{}")
     (tmp_path / "first-25.tif").unlink()
     browser.list_runs(cli_dir.parent)
@@ -210,6 +213,9 @@ def test_cross_run_export_copy_and_replaced_files(desktop, tmp_path, monkeypatch
 
     snapshot = runs.read_run(b)
     del snapshot["export_sha256"]
+    del snapshot["diagnostics"]["warnings"]
+    for entry in snapshot["recordings"]:
+        del entry["inspection"]["warnings"]
     (b / "run.json").write_text(json.dumps(snapshot))
     browser.open(b)
     assert "unverified" in browser.title.text()

@@ -48,7 +48,7 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     for name, description in (
         (
             "validate",
-            "Inspect registry entries, TIFF headers, geometry and saved ROI reviews.",
+            "Inspect registry entries, TIFF headers, SHA-256, duplicate inputs, geometry and saved ROI reviews. Use --all to check across recordings.",
         ),
         (
             "analyze",
@@ -110,16 +110,21 @@ def _validate(args: argparse.Namespace, cancel: Event) -> int:
                 file=sys.stderr,
             )
 
-    findings = 0
-    count = 0
+    findings = warnings = count = 0
     for record, inspection in validate(args.registry, args.recording, cancel, report):
         count += 1
         label = _label(record.id)
         findings += len(inspection.findings)
+        warnings += len(inspection.warnings)
         print(
             f"{label} [{record.role}] headers={len(inspection.headers)}/{len(record.stacks)} "
             f"roi_verified={inspection.verified} findings={len(inspection.findings)}"
         )
+        for warning in inspection.warnings:
+            print(
+                f"{label} warning {warning.code}: {warning.explanation}",
+                file=sys.stderr,
+            )
         for finding in inspection.findings:
             print(
                 f"{label} {finding.reason.code}: {finding.reason.explanation}",
@@ -128,7 +133,7 @@ def _validate(args: argparse.Namespace, cancel: Event) -> int:
     if cancel.is_set():
         raise KeyboardInterrupt
     print(
-        f"recordings={count} findings={findings} (registry, TIFF headers, geometry and saved ROI reviews only)"
+        f"recordings={count} findings={findings} warnings={warnings} (registry, TIFF headers, SHA-256, geometry and saved ROI reviews only)"
     )
     return 0
 
@@ -157,6 +162,11 @@ def _analyze(args: argparse.Namespace, cancel: Event) -> int:
     run = read_run(directory)
     for record in run["recordings"]:
         label = _label(RecordingId(**record["recording"]))
+        for warning in record["inspection"].get("warnings", []):
+            print(
+                f"{label} warning {warning['code']}: {warning['explanation']}",
+                file=sys.stderr,
+            )
         for finding in record["findings"]:
             reason = finding["reason"]
             print(f"{label} {reason['code']}: {reason['explanation']}", file=sys.stderr)
