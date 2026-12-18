@@ -1,8 +1,8 @@
 # Astronomical Frame Selection
 
-Compare unsharpened RGB16 TIFF stacks from the same recording at different frame retention settings. Review matching regions side by side, validate a collection and export diagnostic measurements, tables and plots. Stacking takes place in external software.
+Compare unsharpened RGB16 TIFF stacks from the same recording at different frame retention settings. Review matching regions side by side, validate a collection and export measurements, tables and plots. Stacking takes place in external software.
 
-**Current scope.** The desktop and command-line interfaces measure the mean red-channel value for the whole stack and each verified detail region. They calculate changes from the same recording's 100% stack. These diagnostics cannot establish sharpness, noise or an optimal retention percentage. Study-specific Python routines are restricted to their original pilot identifiers and regions.
+**Analysis profiles.** Both interfaces default to diagnostic red-channel means over the whole stack and each verified detail region. Choose [Planetary](#planetary-analysis) for independently checked disk sharpness and residual variation, paired changes and Pareto fronts. Neither profile automatically chooses a single best stack.
 
 ## Install on Windows
 
@@ -74,14 +74,29 @@ All three save actions update the registry in place. Keep other editors closed w
 
 1. In **Stack review**, select the recording and save or discard any ROI edits. Reopen the registry if it has changed on disk.
 2. In **Validate and analyze**, choose the current recording or all recordings. For a valid empty registry, only **All recordings** is available for execution. **Validate** inspects the registry, TIFF headers, SHA-256, duplicate inputs, geometry and stored reviews. It leaves the output folder untouched.
-3. Choose an output folder (default `results/` under the working directory) and select **Analyze and save**. The GUI and CLI use the same red-channel diagnostics.
+3. Choose an output folder (default `results/` under the working directory) and select **Analyze and save**. Check the selected profile before starting. The GUI and CLI share one analysis engine.
 4. The progress bar refers to the current stage. **Cancel** requests a stop at a checkpoint. Wait for the final status before closing. A cancelled analysis can contain measurements and only some of the exports. **View saved run** opens the finished or cancelled analysis.
 5. To reopen a historical CLI or desktop run, use **Saved runs** even without a registry. Choose **Browse output folder** and select a run ID, or open its `run.json`. Check the status, findings and saved inputs. Select a table and filter by ID, metric or reason. Pareto rows appear only when the saved run includes front membership.
 6. **Figures** shows saved PNG pages. Use **Fit** or **1:1** and drag to pan. Select a published CSV, PNG or PDF below the tabs and copy it to a separate folder. The browser refuses to write into a run directory or overwrite a file.
 
-Changing the registry, recording, ROI, scope or output folder resets the execution status and **View saved run** shortcut. Existing runs remain available under **Saved runs**.
+Changing the registry, recording, ROI, scope, profile or output folder resets the execution status and **View saved run** shortcut. Existing runs remain available under **Saved runs**.
 
 The browser checks new exports against the SHA-256 values in their snapshot before preview or copy. Missing or mismatched files leave the saved tables accessible. Older snapshots have no checksums. The browser checks their CSV headers, row counts and run IDs and flags their figures as unverified.
+
+## Planetary analysis
+
+1. Use a `main` recording with object ID `jupiter` or `saturn`. Review the same two rectangles across every stack and save the review. Use one **detail** rectangle of 14 × 16 pixels for Jupiter or 10 × 12 for Saturn (width × height). Use one separate **on-object noise** rectangle of 8 × 8 pixels on a smooth illuminated part of the disk. Check alignment and avoid the limb, rings, shadows and clipped pixels.
+2. Select **Planetary · verified sharpness and noise (D74)** before **Analyze and save**, or pass `--profile planetary` to `afs analyze`. The two measurements have independent support checks. Overlap invalidates both. Pilot and lunar recordings are excluded. The profile applies the formulas to user-selected sessions and percentages. Numerical verification does not establish scientific suitability for a new session. The original protocol used 5, 10, 25, 50, 75 and 100%.
+3. Open **View saved run**. Inspect measurements, comparisons and exclusions. Changes are unrounded scores minus the same recording's 100% score. Missing references leave absolute scores available. On a complete eligible set, the Pareto front retains settings for which no other setting increases sharpness or decreases noise without worsening the other criterion.
+
+Both metrics use binary64 intensity `0.2126 R + 0.7152 G + 0.0722 B` in stored RGB16 codes without display adjustments, normalization or padding.
+
+- **S** (`planet.gradient.v1`, code²/px²) averages `Gx² + Gy²` after a unit-sum 3 × 3 Gaussian (σ = 0.5 px) and Sobel derivatives divided by eight. The valid centers number 120 for Jupiter and 48 for Saturn. Contrast and fluctuations can also raise S.
+- **N** (`planet.residual.v1`, code units) uses residuals after an unweighted quadratic fit on coordinates centered at 3.5 with terms 1, x, y, x², xy and y². Each component is half the mean squared residual difference at one offset. Offsets (1,0), (0,1), (1,1), (1,−1), (2,0), (0,2) have 56, 56, 49, 49, 48, 48 valid pairs respectively. N is the square root of the equally weighted component mean. Texture, shading and correlated fluctuations can affect this proxy for noise.
+
+A second implementation indexes the same decoded pixels separately, uses scalar filter sums, orthogonal projection and enumeration of pixel pairs. It checks intermediate arrays and scores against the larger of the absolute tolerance and the relative tolerance times the larger magnitude. Changes allow the sum of both score tolerances plus one unit in the last place per subtraction. These limits apply only to verification. Both paths share the TIFF decoder and reviewed coordinates.
+
+Inspect `run.json` for metric settings, tolerance pairs, six squared components, stage counts, maximum discrepancies and both calculations. A failed check withholds the affected score or change and blocks the full front. Other verified pairs remain available. Check `diagnostics` for verified scores, verified changes (including the reference) and failures. A completed run can include exclusions.
 
 ## Command line
 
@@ -90,7 +105,7 @@ From the checkout, replace the example path with your study folder.
 ```powershell
 $registry = 'D:\MyStudy\experiment.json'
 .\.venv\Scripts\afs.exe validate --registry $registry --all
-.\.venv\Scripts\afs.exe analyze --registry $registry --recording jupiter night-01 capture-01 --output-root results
+.\.venv\Scripts\afs.exe analyze --profile planetary --registry $registry --recording jupiter night-01 capture-01 --output-root results
 ```
 
 Choose `--all` or `--recording` with either one unique local ID or three IDs in object, session, recording order. Relative TIFF paths start at the registry directory. Relative output roots start at the working directory and default to `results/`.
@@ -102,7 +117,7 @@ Read redirected stdout and stderr as UTF-8. On Windows, supply ordinary paths fo
 | Exit | Meaning |
 |---|---|
 | 0 | Completed, possibly with local findings or exclusions |
-| 1 | Operational failure, such as an unreadable registry or output failure |
+| 1 | Operational failure or a planetary numerical verification failure |
 | 2 | Invalid arguments or an unknown or ambiguous recording |
 | 130 | Ctrl+C stopped the operation at a checkpoint. Analysis prints the saved partial directory when publication succeeds. |
 

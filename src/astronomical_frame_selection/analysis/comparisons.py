@@ -129,6 +129,10 @@ def recording_eligibility(
             )
         )
     front = structural.copy()
+    for comparison in comparisons:
+        reason = comparison.difference
+        if isinstance(reason, Reason) and reason.code == "verification_failed":
+            front.append(Finding(comparison.tested.stack, reason))
     if pareto is None:
         front.append(
             Finding(

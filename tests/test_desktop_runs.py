@@ -382,3 +382,28 @@ def test_unwritable_output_reports_failure_and_allows_retry(panel, tmp_path):
     panel.validate_button.click()
     until(lambda: panel.job is None)
     assert panel.status.text() == "Validation complete"
+
+
+def test_planetary_profile_gui_cli_parity(desktop, panel, tmp_path):
+    from test_planetary import planet_fixture
+
+    path = planet_fixture(tmp_path / "planet", "saturn", color=True)
+    desktop.open_registry(path)
+    panel.profile.setCurrentIndex(1)
+    panel.scope.setCurrentIndex(1)
+    panel.analyze_button.click()
+    until(lambda: panel.job is None)
+    assert panel.status.text() == "Analysis complete", panel.log.toPlainText()
+    assert "Verified scores 12" in panel.log.toPlainText()
+    panel.view.click()
+    gui = desktop.results.saved
+    result = invoke(
+        tmp_path, "analyze", "--profile", "planetary", "--registry", path, "--all"
+    )
+    assert result.returncode == 0, result.stderr
+    cli = runs.read_run(Path(result.stdout.strip()))
+    assert gui["settings"] == cli["settings"]
+    assert gui["recordings"] == cli["recordings"]
+    assert gui["tables"]["pareto"]
+    for key, rows in cli["tables"].items():
+        assert gui["tables"][key] == [dict(row, run_id=gui["run_id"]) for row in rows]

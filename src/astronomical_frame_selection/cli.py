@@ -52,7 +52,7 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         ),
         (
             "analyze",
-            "Save diagnostic red-channel means for stacks and verified detail regions.",
+            "Save diagnostic means or independently checked planetary sharpness and noise.",
         ),
     ):
         command = commands.add_parser(
@@ -77,6 +77,12 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
             help="Local or scoped ID. For IDs resembling options, end the command with --recording -- followed by the IDs.",
         )
         if name == "analyze":
+            command.add_argument(
+                "--profile",
+                choices=("diagnostic", "planetary"),
+                default="diagnostic",
+                help="Planetary: verified main Jupiter or Saturn disk ROI, D74 metrics and Pareto. Default: diagnostic red means.",
+            )
             command.add_argument(
                 "--output-root",
                 type=Path,
@@ -150,18 +156,49 @@ def _progress(event: "Progress") -> None:
 
 
 def _analyze(args: argparse.Namespace, cancel: Event) -> int:
-    from .runs import read_run, run_diagnostics
+    from .runs import read_run, run_profile
 
     print(
-        "Diagnostic red-channel means only. Scientific metrics await pilot approval.",
+        "Planetary S and N with independent verification."
+        if args.profile == "planetary"
+        else "Diagnostic red-channel means only.",
         file=sys.stderr,
     )
-    directory = run_diagnostics(
-        args.registry, args.recording, args.output_root, _progress, cancel
+    directory = run_profile(
+        args.registry,
+        args.recording,
+        args.output_root,
+        _progress,
+        cancel,
+        profile=args.profile,
     )
     run = read_run(directory)
+    if args.profile == "planetary":
+        exclusions = dict.fromkeys(
+            (
+                row["object_id"],
+                row["session_id"],
+                row["recording_id"],
+                row["metric_id"],
+                row["reason"],
+                row["explanation"],
+            )
+            for row in run["tables"]["measurements"]
+            if row["reason"] and row["reason"] != "verification_failed"
+        )
+        for obj, session, recording, metric, reason, explanation in exclusions:
+            print(
+                f"{obj}/{session}/{recording} {metric} {reason}: {explanation}",
+                file=sys.stderr,
+            )
     for record in run["recordings"]:
         label = _label(RecordingId(**record["recording"]))
+        for check in record.get("verification", []):
+            if check["failure"]:
+                print(
+                    f"{label} verification_failed: {check['failure']['explanation']}",
+                    file=sys.stderr,
+                )
         for warning in record["inspection"].get("warnings", []):
             print(
                 f"{label} warning {warning['code']}: {warning['explanation']}",
@@ -176,7 +213,9 @@ def _analyze(args: argparse.Namespace, cancel: Event) -> int:
         file=sys.stderr,
     )
     print(directory)
-    return 130 if run["status"] == "cancelled" else 0
+    if run["status"] == "cancelled":
+        return 130
+    return 1 if run["diagnostics"].get("verification_failures") else 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:

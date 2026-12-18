@@ -20,8 +20,21 @@ from ..domain import (
 
 type Parameter = int | float | str | bool
 type Parameters = Mapping[str, Parameter]
+
+
+@dataclass(frozen=True)
+class MetricTrace:
+    """Short-lived intermediate arrays for independent verification before release."""
+
+    score: float
+    stages: dict[str, NDArray[np.float64]]
+
+
+type TraceCheck = Callable[
+    [str, Region, NDArray[np.float64], MetricTrace], Reason | None
+]
 type MetricFunction = Callable[
-    [NDArray[np.float64], Region | None, Parameters], int | float | Reason
+    [NDArray[np.float64], Region | None, Parameters], int | float | Reason | MetricTrace
 ]
 
 
@@ -133,6 +146,7 @@ def _evaluate(
     region: Region | None,
     recording: RecordingId,
     applicable: Sequence[Region],
+    check_trace: TraceCheck | None,
 ) -> int | float | Reason:
     purpose = metric.definition.purpose
     if region is None and purpose is not None:
@@ -150,6 +164,16 @@ def _evaluate(
     working = source.astype(np.float64)
     working.setflags(write=False)
     value = metric.definition.function(working, region, metric.parameters)
+    if isinstance(value, MetricTrace):
+        if check_trace is None or region is None:
+            return Reason(
+                "verification_required",
+                "Use the analysis workflow to verify this metric.",
+            )
+        failure = check_trace(
+            metric.definition.implementation_id, region, working, value
+        )
+        return failure if failure is not None else value.score
     if isinstance(value, np.integer):
         return int(value)
     if isinstance(value, np.floating):
@@ -175,6 +199,7 @@ def iter_measurements(
     *,
     before_metric: Callable[[int, str], None] | None = None,
     roi_unavailable: Reason | None = None,
+    check_trace: TraceCheck | None = None,
 ) -> Iterator[Measurement]:
     """Yield finished values and allow the caller to stop before the next metric."""
     if not isinstance(metrics, ResolvedSelection):
@@ -201,7 +226,13 @@ def iter_measurements(
                     roi_unavailable
                     if roi_unavailable and definition.purpose is not None
                     else _evaluate(
-                        metric, pixels, size, region, stack.id.recording, applicable
+                        metric,
+                        pixels,
+                        size,
+                        region,
+                        stack.id.recording,
+                        applicable,
+                        check_trace,
                     )
                 ),
                 roi_id=region.region_id if region else None,

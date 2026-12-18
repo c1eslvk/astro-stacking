@@ -13,10 +13,13 @@ from .analysis.comparisons import (
 from .analysis.metrics import (
     ConfigurationError,
     MetricCatalog,
+    MetricTrace,
     Parameters,
     ResolvedSelection,
     iter_measurements,
 )
+from .analysis.planetary import NOISE_ID, SHARPNESS_ID
+from .analysis.sharpness import Plane
 from .analysis.summaries import (
     ObjectSummary,
     RecordingEvidence,
@@ -25,9 +28,12 @@ from .analysis.summaries import (
 )
 from .domain import (
     AnalysisPurpose,
+    DatasetRole,
     Finding,
     Measurement,
+    Reason,
     RecordingId,
+    Region,
     RegionPurpose,
     Registry,
     RegistryRecording,
@@ -43,6 +49,7 @@ from .storage.inspection import (
 )
 from .storage.registry import RegistryError, read_registry, resolve_scope
 from .storage.tiff import StackReadError, decode_tiff
+from .verification.planetary import Verification, verify_changes
 
 
 @dataclass(frozen=True)
@@ -68,6 +75,7 @@ class RecordingResult(RecordingEvidence):
     inspection: RecordingInspection
     findings: tuple[Finding | VariantFinding, ...]
     measurements: tuple[Measurement, ...]
+    verification: tuple[Verification, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -90,6 +98,8 @@ def _measure(
     checkpoint: Callable[[Progress], None],
     measurements: list[Measurement],
     findings: list[Finding | VariantFinding],
+    checks: list[Verification],
+    role: DatasetRole,
 ) -> None:
     stack = item.stack
     try:
@@ -103,6 +113,26 @@ def _measure(
             Progress("metric", stack.id.recording, index, len(metrics), stack.id, key)
         )
 
+    def check_trace(
+        key: str, region: Region, source: Plane, trace: MetricTrace
+    ) -> Reason | None:
+        checkpoint(
+            Progress(
+                "verify",
+                stack.id.recording,
+                len(checks),
+                len(metrics) * len(inspection.headers),
+                stack.id,
+                key,
+            )
+        )
+        check = Verification(stack.id, key, region.region_id)
+        checks.append(check)
+        try:
+            return check.check(pixels, region, source, trace)
+        except ArithmeticError as error:
+            return check.fail(f"independent calculation failed: {error}")
+
     roi_reason = None
     if not inspection.verified:
         roi_reason = next(
@@ -110,15 +140,37 @@ def _measure(
             for f in inspection.findings
             if f.reason.code in ("invalid_roi", "missing_roi", "unverified_roi")
         )
+    regions = inspection.roi.regions if inspection.roi else ()
+    if any(m.definition.implementation_id in (SHARPNESS_ID, NOISE_ID) for m in metrics):
+        if role != DatasetRole.MAIN:
+            roi_reason = Reason(
+                "unsupported_role", "The planetary profile excludes pilot recordings."
+            )
+        elif inspection.verified and _overlapping_patches(regions):
+            roi_reason = Reason(
+                "overlapping_roi", "Detail and noise regions must be disjoint."
+            )
     measurements.extend(
         iter_measurements(
             stack,
             pixels,
-            inspection.roi.regions if inspection.roi else (),
+            regions,
             metrics,
+            check_trace=check_trace,
             before_metric=before_metric,
             roi_unavailable=roi_reason,
         )
+    )
+
+
+def _overlapping_patches(regions: Sequence[Region]) -> bool:
+    details = [r for r in regions if r.purpose == RegionPurpose.DETAIL]
+    noise = [r for r in regions if r.purpose == RegionPurpose.ON_OBJECT_NOISE]
+    return any(
+        max(a.x, b.x) < min(a.x + a.width, b.x + b.width)
+        and max(a.y, b.y) < min(a.y + a.height, b.y + b.height)
+        for a in details
+        for b in noise
     )
 
 
@@ -265,12 +317,22 @@ def execute_run(
         }
         usable = [h for h in inspection.headers if h.stack.id not in ambiguous]
         measured: list[Measurement] = []
+        checks: list[Verification] = []
         try:
             for n, item in enumerate(usable):
                 checkpoint(
                     Progress("stack", recording.id, n, len(usable), item.stack.id)
                 )
-                _measure(item, inspection, metrics, checkpoint, measured, findings)
+                _measure(
+                    item,
+                    inspection,
+                    metrics,
+                    checkpoint,
+                    measured,
+                    findings,
+                    checks,
+                    recording.role,
+                )
             checkpoint(Progress("compare", recording.id, index, len(selected)))
         except _Cancelled as stop:
             interrupted = stop.checkpoint
@@ -284,6 +346,7 @@ def execute_run(
                     inspection,
                     tuple(findings),
                     values,
+                    verification=tuple(checks),
                     recording=recording.id,
                     role=recording.role,
                     comparisons=(),
@@ -294,6 +357,8 @@ def execute_run(
         if interrupted is not None:
             return RunResult(settings, tuple(results), interrupted)
         comparisons = compare_recording(recording, values, inspection.verified)
+        if checks:
+            comparisons = verify_changes(comparisons, checks)
         eligibility = recording_eligibility(
             recording, tuple(findings), values, comparisons, pareto
         )

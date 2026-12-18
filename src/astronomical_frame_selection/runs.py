@@ -19,10 +19,12 @@ from uuid import uuid4
 
 from .analysis.comparisons import ParetoInputs
 from .analysis.metrics import MetricCatalog, Parameters
+from .analysis.planetary import PARETO, PLANETARY
 from .domain import AnalysisPurpose, RecordingId
 from .reporting import figures
 from .reporting.tables import COLUMNS, Tables, build_tables, encode, write_csv
 from .storage.paths import io_path
+from .verification.planetary import LIMITS
 from .workflow import (
     Progress,
     RecordingResult,
@@ -252,12 +254,20 @@ def configuration(settings: RunSettings) -> dict:
                 parameters=dict(metric.parameters),
             )
         )
-    return dict(
+    result = dict(
         registry=settings.registry,
         selected=settings.selected,
         metrics=metrics,
         pareto=settings.pareto,
     )
+    if any(
+        m["implementation_id"] in (PARETO.sharpness, PARETO.on_object_noise)
+        for m in metrics
+    ):
+        result["verification"] = dict(
+            method="planetary.scalar.v1", limits=LIMITS, change_ulp_per_subtraction=1
+        )
+    return result
 
 
 def export(
@@ -378,9 +388,13 @@ def analyze_and_save(
                     role=record.role,
                     inspection=record.inspection,
                     findings=record.findings,
+                    verification=record.verification,
                     compared=bool(record.eligibility),
                 )
             )
+            for check in record.verification:
+                if check.failure:
+                    logger.error("verification %s %s", check.stack, check.failure)
             for warning in record.inspection.warnings:
                 logger.warning("inspect %s %s", record.recording, warning)
             for finding in record.findings:
@@ -450,6 +464,20 @@ def analyze_and_save(
                     not e.eligible for record in results for e in record.eligibility
                 ),
             }
+            if (data.get("settings") or {}).get("verification"):
+                checks = [check for r in results for check in r.verification]
+                data["diagnostics"].update(
+                    verified_scores=sum(
+                        c.independent is not None
+                        and c.metric_id in c.stages
+                        and c.stages[c.metric_id].max_fraction_of_limit <= 1
+                        for c in checks
+                    ),
+                    verified_changes=sum(
+                        "change" in c.stages and not c.failure for c in checks
+                    ),
+                    verification_failures=sum(c.failure is not None for c in checks),
+                )
             logger.info("summary %s", data["diagnostics"])
             logger.info(
                 "finish %s status=%s checkpoint=%s",
@@ -487,6 +515,39 @@ def analyze_and_save(
     return public_directory
 
 
+def run_profile(
+    path: Path,
+    recording: str | RecordingId | None,
+    output_root: Path,
+    progress: Callable[[Progress], None],
+    cancel: Event,
+    *,
+    expected_sha256: str | None = None,
+    profile: str = "diagnostic",
+) -> Path:
+    """Resolve the same explicit analysis profile for both interfaces."""
+    from .analysis.diagnostics import DIAGNOSTICS
+
+    if profile == "planetary":
+        definitions, pareto = PLANETARY, PARETO
+    elif profile == "diagnostic":
+        definitions, pareto = DIAGNOSTICS, None
+    else:
+        raise ValueError(f"Unknown profile: {profile}")
+
+    return analyze_and_save(
+        path,
+        MetricCatalog(definitions),
+        {metric.implementation_id: {} for metric in definitions},
+        pareto=pareto,
+        recordings=recording,
+        output_root=output_root,
+        progress=progress,
+        cancel=cancel,
+        expected_sha256=expected_sha256,
+    )
+
+
 def run_diagnostics(
     path: Path,
     recording: str | RecordingId | None,
@@ -496,16 +557,7 @@ def run_diagnostics(
     *,
     expected_sha256: str | None = None,
 ) -> Path:
-    """Use one diagnostic configuration for both interfaces."""
-    from .analysis.diagnostics import DIAGNOSTICS
-
-    return analyze_and_save(
-        path,
-        MetricCatalog(DIAGNOSTICS),
-        {metric.implementation_id: {} for metric in DIAGNOSTICS},
-        recordings=recording,
-        output_root=output_root,
-        progress=progress,
-        cancel=cancel,
-        expected_sha256=expected_sha256,
+    """Keep the original diagnostic-only Python entry point."""
+    return run_profile(
+        path, recording, output_root, progress, cancel, expected_sha256=expected_sha256
     )

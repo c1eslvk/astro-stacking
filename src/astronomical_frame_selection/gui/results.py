@@ -251,6 +251,11 @@ class Results(QWidget):
                 overview.append(
                     f"\n{scope}   [{rec['role']}]   ROI verified {rec['inspection']['verified']}   Compared {rec['compared']}"
                 )
+                for check in rec.get("verification", []):
+                    if check["failure"]:
+                        overview.append(
+                            f"  Verification failed — {check['failure']['explanation']}"
+                        )
                 for warning in rec["inspection"].get("warnings", []):
                     overview.append(
                         f"  Warning {warning['code']} — {warning['explanation']}"

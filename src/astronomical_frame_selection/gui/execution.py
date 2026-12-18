@@ -31,13 +31,18 @@ class Operation(QThread):
     inspected = Signal(str)
 
     def __init__(
-        self, registry: Registry, recording: RecordingId | None, output: Path | None
+        self,
+        registry: Registry,
+        recording: RecordingId | None,
+        output: Path | None,
+        profile: str,
     ) -> None:
         super().__init__()
         self.path = registry.path
         self.digest = registry.sha256
         self.recording = recording
         self.output = output
+        self.profile = profile
         self.cancel = Event()
         self.status = "failed"
         self.details = ""
@@ -48,15 +53,16 @@ class Operation(QThread):
             if self.output is None:
                 self.inspect()
             else:
-                from ..runs import read_run, run_diagnostics
+                from ..runs import read_run, run_profile
 
-                self.directory = run_diagnostics(
+                self.directory = run_profile(
                     self.path,
                     self.recording,
                     self.output,
                     self.progress.emit,
                     self.cancel,
                     expected_sha256=self.digest,
+                    profile=self.profile,
                 )
                 saved = read_run(self.directory)
                 self.status = saved["status"]
@@ -68,6 +74,28 @@ class Operation(QThread):
                     f"   ·   Unavailable measurements {diagnostics['unavailable_measurements']}"
                     f"   ·   Excluded purposes {diagnostics['excluded_purposes']}"
                 )
+                if self.profile == "planetary":
+                    self.details += (
+                        f"\nVerified scores {diagnostics['verified_scores']} · Changes {diagnostics['verified_changes']}"
+                        f" · Verification failures {diagnostics['verification_failures']}"
+                    )
+                    if (
+                        self.status == "complete"
+                        and diagnostics["verification_failures"]
+                    ):
+                        self.status = "completed with verification failures"
+                    elif (
+                        self.status == "complete" and not diagnostics["verified_scores"]
+                    ):
+                        self.status = (
+                            "completed without available planetary measurements"
+                        )
+                    for reason in dict.fromkeys(
+                        row["explanation"]
+                        for row in saved["tables"]["measurements"]
+                        if row["reason"]
+                    ):
+                        self.details += f"\n{reason}"
                 if saved["stopped_at"]:
                     self.details += f"\nStopped at {saved['stopped_at']}"
         except Exception:
@@ -119,6 +147,15 @@ class RunPanel(QWidget):
         self.scope = QComboBox()
         self.scope.addItems(["Current recording", "All recordings"])
         form.addWidget(self.scope)
+        self.profile = QComboBox()
+        self.profile.addItem("Diagnostic · red-channel means", "diagnostic")
+        self.profile.addItem(
+            "Planetary · verified sharpness and noise (D74)", "planetary"
+        )
+        form.addWidget(self.profile)
+        self.description = QLabel()
+        self.description.setWordWrap(True)
+        form.addWidget(self.description)
         row = QHBoxLayout()
         self.root = QLineEdit(str(Path("results").absolute()))
         browse = QPushButton("Choose output folder…")
@@ -128,7 +165,7 @@ class RunPanel(QWidget):
         form.addLayout(row)
         layout.addWidget(self.controls)
         note = QLabel(
-            "Validate checks TIFF headers, SHA-256, duplicate inputs, geometry and saved ROI reviews without decoding images. Choose All recordings to check for reuse across recordings. Analyze saves diagnostic red-channel means."
+            "Validate checks TIFF headers, SHA-256, duplicate inputs, geometry and saved ROI reviews without decoding images. Choose All recordings to check for reuse across recordings."
         )
         note.setWordWrap(True)
         layout.addWidget(note)
@@ -157,6 +194,7 @@ class RunPanel(QWidget):
         layout.addWidget(self.bar)
         layout.addWidget(self.log, 1)
         self.scope.currentIndexChanged.connect(self.reset_context)
+        self.profile.currentIndexChanged.connect(self.reset_context)
         self.root.textChanged.connect(self.reset_context)
         self.set_source(None, None, False)
 
@@ -197,6 +235,11 @@ class RunPanel(QWidget):
 
     @Slot()
     def reset_context(self) -> None:
+        self.description.setText(
+            "Main recordings only. Verify one detail ROI (Jupiter 14 × 16, Saturn 10 × 12) and a separate 8 × 8 on-object noise ROI. Width × height in pixels. Includes signed changes and Pareto."
+            if self.profile.currentData() == "planetary"
+            else "Analyze saves the mean red value for each stack and verified detail region."
+        )
         if self.job is not None:
             return
         self.directory = None
@@ -222,7 +265,7 @@ class RunPanel(QWidget):
         output = Path(self.root.text()) if analyze else None
         self.directory = None
         self.view.setEnabled(False)
-        job = Operation(self.registry, recording, output)
+        job = Operation(self.registry, recording, output, self.profile.currentData())
         self.job = job
         job.progress.connect(self.report)
         job.inspected.connect(self.log.appendPlainText)
