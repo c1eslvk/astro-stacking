@@ -6,6 +6,8 @@ Compare unsharpened RGB16 TIFF stacks from the same recording at different frame
 
 ## Install on Windows
 
+For a Windows source ZIP, follow [INSTALL.md](INSTALL.md) in the extracted folder. The steps below cover a Git checkout.
+
 Use Git, 64-bit Python 3.12 and uv. Run these commands in PowerShell.
 
 ```powershell
@@ -118,9 +120,9 @@ Inspect `run.json` for metric settings, tolerance pairs, six squared components,
 
 ## Stack recommendations
 
-1. Open a completed planetary run or a verified D74 publication under **Saved runs**. Choose **Recommendations** and a recording. The star marks the suggested point. The table identifies every tied stack, other front members and dominated alternatives. Hover over a rounded number for the stored value.
+1. Open a completed planetary run or a verified D74 publication under **Saved runs**. Choose **Recommendations** and a recording. The star and bold **Recommended** rows mark the choice and any exact ties. The highlighted row sets the comparison target. Both the interactive plot and exported figures show sharpness S horizontally and noise N vertically. Hover over a rounded number for the stored value.
 2. Select a strategy. **Balanced** starts at 5%. Change **Allowed S loss** from 0 to 100% to update the choice immediately. The sensitivity line always shows Balanced at 0, 1, 2, 5 and 10%. These actions use saved values only.
-3. Select an alternative row and click **Compare recommendation with selected row…**. Both selectors are editable through their lists. Scroll to zoom and right-drag to pan both images together. For historical or relocated files use **Locate TIFF…** on each side. The viewer checks the saved SHA-256 before decoding. Missing images do not affect decisions.
+3. Select an alternative row and click **Compare recommendation with highlighted row…**. Both selectors are editable through their lists. Scroll to zoom and right-drag to pan both images together. For historical or relocated files use **Locate TIFF…** on each side. The viewer checks the saved SHA-256 before decoding. Missing images do not affect decisions.
 4. Choose **Export all…** to save a new CSV outside the run or publication. This includes all recordings at the current preference and the five Balanced sensitivity settings for each eligible recording. Existing snapshots, figures and measurements remain unchanged.
 
 The A24 rule uses the verified front of each complete main Jupiter or Saturn recording independently. Missing verification, incomplete settings, failed checks or inconsistent membership withhold the choice. Diagnostics, pilots and lunar stacks have no recommendation. The application preserves exact ties and uses unrounded values.

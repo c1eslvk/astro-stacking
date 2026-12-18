@@ -337,3 +337,47 @@ def test_review_plot_extremes(high, low):
     assert front[0]["sharpness"] == high and values[1]["value"] == low
     assert "Ordered values" in figure.axes[0].get_xlabel()
     assert "Ordered values" in figure.axes[1].get_ylabel()
+
+
+@pytest.mark.parametrize(
+    "count, numerator", [(2, 2), (8, 8), (128, 128), (1000, 0), (1234, 617)]
+)
+def test_session_labels_clear_at_equal_values(count, numerator):
+    from itertools import combinations
+
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+    rows = [
+        dict(
+            statistic="recurrence",
+            percentage=p,
+            unit="proportion",
+            count=count,
+            numerator=numerator,
+            value=numerator / count,
+            status="available",
+        )
+        for p in (5, 10, 25, 50, 75, 100)
+    ]
+    changes = [
+        dict(row, statistic="median_change", metric_id="sharp", unit="ADU", value=0)
+        for row in rows
+    ]
+    fig = render("synthetic", (("sessions", changes), ("sessions", rows)), "test")
+    for fmt in ("png", "pdf"):
+        output = BytesIO()
+        fig.savefig(output, format=fmt, dpi=150)
+        assert output.tell() > 0
+    fig.set_dpi(150)
+    canvas = FigureCanvasAgg(fig)
+    canvas.draw()
+    for ax in fig.axes:
+        assert len(ax.texts) == 6
+        bounds = [text.get_window_extent(canvas.get_renderer()) for text in ax.texts]
+        assert all(ax.bbox.y0 <= b.y0 < b.y1 <= ax.bbox.y1 for b in bounds)
+        assert not any(a.overlaps(b) for a, b in combinations(bounds, 2))
+        assert not any(
+            b.contains(*ax.transData.transform(text.xy))
+            for b in bounds
+            for text in ax.texts
+        )

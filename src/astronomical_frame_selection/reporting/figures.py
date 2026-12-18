@@ -8,6 +8,7 @@ from itertools import batched
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.transforms import Bbox
 
 from .tables import Row, Tables
 
@@ -149,6 +150,40 @@ def draw_values(ax: Axes, name: str, rows: list[Row]) -> None:
             )
 
 
+def _space_session_labels(ax: Axes) -> None:
+    """Keep summary labels clear of nearby labels and markers in display space."""
+    # Measure after constrained layout. Keep offsets in points for both PDF and PNG.
+    scale = ax.figure.dpi / 72
+    labels = sorted(ax.texts, key=lambda text: text.xy[0])
+    occupied = [
+        Bbox.from_bounds(x - 4 * scale, y - 4 * scale, 8 * scale, 8 * scale)
+        for x, y in ax.transData.transform([label.xy for label in labels])
+    ]
+    for label in labels:
+        x, y = ax.transData.transform(label.xy)
+        width, height = label.get_window_extent().size
+        step = height / scale + 4
+        candidates = []
+        for level in range(3):
+            distance = 7 + level * step
+            for offset in (distance, -distance):
+                bottom = y + offset * scale - (height if offset < 0 else 0)
+                bounds = Bbox.from_bounds(x - width / 2, bottom, width, height)
+                if bounds.y0 >= ax.bbox.y0 and bounds.y1 <= ax.bbox.y1:
+                    candidates.append(
+                        (
+                            bounds.padded(2 * scale).count_overlaps(occupied),
+                            offset,
+                            bounds,
+                        )
+                    )
+        if candidates:
+            _, offset, bounds = min(candidates, key=lambda item: item[0])
+            label.set_position((0, offset))
+            label.set_verticalalignment("bottom" if offset > 0 else "top")
+            occupied.append(bounds)
+
+
 def render(title: str, panels: tuple[Panel, ...], run_id: str) -> Figure:
     columns = min(2, len(panels))
     height = (len(panels) + columns - 1) // columns
@@ -165,4 +200,13 @@ def render(title: str, panels: tuple[Panel, ...], run_id: str) -> Figure:
             draw_values(ax, name, rows)
         for text in (ax.title, ax.xaxis.label, ax.yaxis.label):
             text.set_parse_math(False)
+    summaries = [
+        ax
+        for ax, (name, _) in zip(figure.axes, panels, strict=True)
+        if name == "sessions" and ax.collections and ax.texts
+    ]
+    if summaries:
+        figure.draw_without_rendering()
+        for ax in summaries:
+            _space_session_labels(ax)
     return figure

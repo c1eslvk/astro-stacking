@@ -580,3 +580,40 @@ def test_interactive_recommendations(desktop, tmp_path, monkeypatch):
     result = invoke(tmp_path, "recommend", directory, "--tolerance", "2.5")
     assert result.returncode == 0, result.stderr
     assert output.read_text(encoding="utf-8") == result.stdout
+
+
+@pytest.mark.parametrize("width,height", [(1024, 700), (1250, 780)])
+def test_recommendation_columns_and_axes(desktop, width, height):
+    from PySide6.QtGui import QFontMetrics
+
+    from astronomical_frame_selection.analysis.recommendations import Candidates, Point
+    from astronomical_frame_selection.domain import RecordingId
+
+    points = (
+        Point("reference", "100", 10899.12345, 179.250138, True),
+        Point("p25", "25", 10504.12345, 119.500092, True),
+        Point("p5", "5", 10000, 129, False),
+    )
+    panel = desktop.results.recommendations
+    desktop.resize(width, height)
+    desktop.tabs.setCurrentWidget(desktop.results)
+    desktop.results.tabs.setEnabled(True)
+    desktop.results.tabs.setCurrentWidget(panel)
+    panel.populate(
+        [Candidates("test", RecordingId("jupiter", "night", "one"), "main", points)]
+    )
+    QApplication.processEvents()
+    assert panel.table.item(1, 2).text() == "Recommended"
+    assert panel.table.currentRow() == 0 and "highlighted" in panel.compare.text()
+    for row in range(len(points)):
+        for column in range(panel.table.columnCount()):
+            item = panel.table.item(row, column)
+            assert (
+                panel.table.columnWidth(column)
+                >= QFontMetrics(item.font()).horizontalAdvance(item.text()) + 12
+            )
+    axis = panel.canvas.figure.axes[0]
+    assert axis.get_xlabel().startswith("S ") and axis.get_ylabel().startswith("N ")
+    assert [c.get_offsets().tolist()[0] for c in axis.collections] == [
+        [p.sharpness, p.noise] for p in points
+    ]

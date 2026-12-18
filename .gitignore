@@ -4,6 +4,7 @@
 !/.gitignore
 !/.python-version
 !/README.md
+!/INSTALL.md
 !/pyproject.toml
 !/uv.lock
 !/src/

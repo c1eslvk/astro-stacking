@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -159,7 +160,7 @@ class Recommendations(QWidget):
         row.addWidget(self.table, 2)
         self.sensitivity = label()
         layout.addWidget(self.sensitivity)
-        self.compare = QPushButton("Compare recommendation with selected row…")
+        self.compare = QPushButton("Compare recommendation with highlighted row…")
         self.compare.clicked.connect(self.show_pair)
         layout.addWidget(self.compare)
         self.message = label()
@@ -217,7 +218,7 @@ class Recommendations(QWidget):
         for i, p in enumerate(group.points):
             loss, delta = choice.tradeoff(p)
             status = (
-                "Selected"
+                "Recommended"
                 if p in choice.winners
                 else "Front"
                 if p.front
@@ -234,11 +235,25 @@ class Recommendations(QWidget):
                     else str(value)
                 )
                 item.setToolTip(str(value) if value is not None else "Zero baseline")
-                font = item.font()
+                font = self.table.font()
                 font.setBold(p in choice.winners)
                 item.setFont(font)
                 self.table.setItem(i, j, item)
         self.table.resizeColumnsToContents()
+        # Some Windows styles size the delegate using the regular font even
+        # for bold items. Reserve space for both cell margins and focus borders.
+        padding = max(16, self.table.fontMetrics().height())
+        for column in range(self.table.columnCount()):
+            items = (
+                self.table.item(row, column) for row in range(self.table.rowCount())
+            )
+            width = max(
+                QFontMetrics(item.font()).horizontalAdvance(item.text())
+                for item in items
+            )
+            self.table.setColumnWidth(
+                column, max(self.table.columnWidth(column), width + padding)
+            )
         other = group.points.index(choice.baseline)
         if other == self.first:
             other = next(
@@ -259,17 +274,17 @@ class Recommendations(QWidget):
         for p in group.points:
             chosen = p in choice.winners
             ax.scatter(
-                p.noise,
                 p.sharpness,
+                p.noise,
                 color="#bc4200" if chosen else "#186893" if p.front else "#999999",
                 marker="*" if chosen else "o" if p.front else "x",
                 s=135 if chosen else 30,
                 zorder=3 if chosen else 2,
             )
         ax.set(
-            xlabel="N (code)",
-            ylabel="S (code²/px²)",
-            title="★ Selected   ● Pareto   × Dominated",
+            xlabel="S (code²/px²)",
+            ylabel="N (code)",
+            title="★ Recommended   ● Front   × Dominated",
         )
         ax.title.set_fontsize(9)
         ax.tick_params(labelsize=8)
