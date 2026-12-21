@@ -210,6 +210,7 @@ class RegionPurpose(StrEnum):
     DETAIL = "detail"
     ON_OBJECT_NOISE = "on_object_noise"
     BACKGROUND_NOISE = "background_noise"
+    LUNAR_CONTROL = "lunar_control"
 
 
 @dataclass(frozen=True)

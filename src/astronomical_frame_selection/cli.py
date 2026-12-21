@@ -79,9 +79,9 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         if name == "analyze":
             command.add_argument(
                 "--profile",
-                choices=("diagnostic", "planetary", "contrast"),
+                choices=("diagnostic", "planetary", "contrast", "lunar"),
                 default="diagnostic",
-                help="Contrast: verified detail RMS for Jupiter, Saturn or Moon. Planetary: verified main Jupiter or Saturn disk ROI, D74 metrics and Pareto. Default: diagnostic red means.",
+                help="Lunar: verified Moon detail, residual variation and contrast, no recommendations. Contrast: verified detail RMS for Jupiter, Saturn or Moon. Planetary: verified main Jupiter or Saturn disk ROI, D74 metrics and Pareto. Default: diagnostic red means.",
             )
             command.add_argument(
                 "--output-root",
@@ -185,6 +185,8 @@ def _analyze(args: argparse.Namespace, cancel: Event) -> int:
     print(
         "Planetary S and N with independent verification."
         if args.profile == "planetary"
+        else "Lunar S, N and local contrast. Review terrain and alignment. No recommendation."
+        if args.profile == "lunar"
         else "Verified local contrast (5 px primary, 3 and 7 px sensitivity)."
         if args.profile == "contrast"
         else "Diagnostic red-channel means only.",
@@ -199,7 +201,7 @@ def _analyze(args: argparse.Namespace, cancel: Event) -> int:
         profile=args.profile,
     )
     run = read_run(directory)
-    if args.profile in ("planetary", "contrast"):
+    if args.profile in ("planetary", "contrast", "lunar"):
         exclusions = dict.fromkeys(
             (
                 row["object_id"],
@@ -219,6 +221,12 @@ def _analyze(args: argparse.Namespace, cancel: Event) -> int:
             )
     for record in run["recordings"]:
         label = _label(RecordingId(**record["recording"]))
+        for row in record.get("lunar_reviews", []):
+            if row["flags"]:
+                print(
+                    f"{label} {row['stack']['stack_id']} {row['metric']} review: {', '.join(row['flags'])}",
+                    file=sys.stderr,
+                )
         for check in record.get("verification", []):
             if check["failure"]:
                 print(

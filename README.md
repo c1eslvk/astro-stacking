@@ -2,7 +2,7 @@
 
 Compare unsharpened RGB16 TIFF stacks from the same recording at different frame retention settings. Review matching regions side by side, validate a collection and export measurements, tables and plots. Stacking takes place in external software.
 
-**Analysis profiles.** Both interfaces default to diagnostic red-channel means over the whole stack and each verified detail region. Choose [Planetary](#planetary-analysis) for independently checked disk sharpness and residual variation, paired changes, Pareto fronts and [stack recommendations](#stack-recommendations). Choose [Contrast](#local-contrast-h2) for independent H2 measurements on Jupiter, Saturn and the Moon.
+**Analysis profiles.** Both interfaces default to diagnostic red-channel means over the whole stack and each verified detail region. Choose [Planetary](#planetary-analysis) for independently checked disk sharpness and residual variation, paired changes, Pareto fronts and [stack recommendations](#stack-recommendations). Choose [Contrast](#local-contrast-h2) for independent H2 measurements on Jupiter, Saturn and the Moon. [Lunar](#lunar-analysis) measures Moon sharpness, short-range fluctuations and contrast together.
 
 ## Install on Windows
 
@@ -25,7 +25,7 @@ For a command-line installation only, use `uv sync --locked --no-dev`. Keep the 
 2. Select **Add session…**, choose or type an object ID and give the session an ID. Use **Add recording…** to select the session, enter a recording ID and choose main or pilot. Date, equipment, optics, camera settings and counts are optional. Open **Recording details…** to inspect source information and reasons for unknown values.
 3. Select the recording and choose **Import TIFFs…** → **Select TIFF files…**. Use unsharpened, uncompressed RGB16 TIFF stacks from that recording with the same geometry, alignment, scale and processing. Check each proposed mapping against your stacking settings. A numeric filename suffix can suggest a percentage. Select the correct file for each row and enter actual contributor counts only when known. Hover over the filename or digest for the full path or SHA-256.
 4. Select **Save** to link the mapped files. Resolve conflicts and review any warnings about reused files, identical copies or missing percentages. Only mapped files are registered. Import uses relative links for files inside the project folder and absolute links otherwise. Keep linked files in place. Adding a missing variant preserves existing rectangles and requires a fresh review.
-5. Follow [Desktop stack review](#desktop-stack-review), then [Desktop execution and results](#desktop-execution-and-results). For Jupiter and Saturn see [Planetary analysis](#planetary-analysis). Lunar projects support intake, review, diagnostics and local contrast. The planetary metrics exclude the Moon.
+5. Follow [Desktop stack review](#desktop-stack-review), then [Desktop execution and results](#desktop-execution-and-results). For Jupiter and Saturn see [Planetary analysis](#planetary-analysis). Lunar projects support intake, review, diagnostics and the dedicated [Lunar profile](#lunar-analysis). The planetary metrics exclude the Moon.
 
 The project controls append sessions, recordings and missing variants. They do not overwrite existing assignments. The registry also supports the manual format below for CLI use.
 
@@ -102,6 +102,25 @@ The browser checks new exports against the SHA-256 values in their snapshot befo
 **Saved runs** → **Import verified results…** opens a historical D74 publication in place. Select its `manifest.json`. Keep the original layout with the publication two directories below the project root and the companion `D74-evidence.zip` at the relative path recorded in the manifest. This optional viewer checks the supplied manifest against the ZIP, every archived member and the published CSV, PNG and PDF copies. Use a trusted manifest. The checks establish file consistency, not authorship.
 
 View **Scores** and **Summary**, preview the figure or inspect the original run ID and provenance. The viewer distinguishes external study-script results from native application runs. It reads no source TIFFs, extracts no archive files and creates no replacement run. **Copy export to folder…** checks the selected published file again before copying it to a new destination.
+
+## Lunar analysis
+
+Use the **Lunar · sharpness, noise and contrast** profile for object ID `moon`. Pilot and main recordings remain separate. This profile is available for scientific validation. **No lunar rankings or recommendations** are enabled. Keep the original TIFFs read-only. Use one uncompressed RGB16 image per configured percentage before sharpening, with identical registration, sampling, output geometry and intensity coding.
+
+1. In **Add recording**, record the lunar feature and phase / illumination when known. Select **pilot** for a new feasibility series. Record equipment and exposure. Use the same input frame pool and fixed processing settings. For the six-setting design use 5, 10, 25, 50, 75 and 100%.
+2. In **Stack review**, choose the 100% image as basis. Select one cyan **Detail** region (32 × 32 px) on textured, illuminated terrain. Leave four pixels on each side for the translation check. Choose one disjoint amber **On object noise** region (16 × 16 px) on a nearby smooth plain with comparable illumination. Avoid sky, shadows, clipping, obvious relief, seams and edge fill. An optional green **Lunar control** region (16 × 16 px) on a second plain must be disjoint from both. Leave a one-pixel margin around the noise patch.
+3. Check every variant with **Compare** and matched gain. Verify coverage, registration and valid source pixels before **Verify and save**. If no credible plain exists, omit the noise ROI. Missing, overlapping or incorrectly sized noise regions leave verified detail results available. Changed files or unverified coordinates require a new review.
+4. Choose **Validate and analyze** → **Lunar** → **Analyze and save**, or use the command below. Open the saved overview for review flags. See **Measurements**, **Comparisons** and **Figures** for scores and signed changes from 100%. With the run open, **Stack review** shows S, N, primary C and available changes beside matching previews. Review warnings before interpreting the session summaries.
+
+```powershell
+.\.venv\Scripts\afs.exe analyze --profile lunar --registry $registry --recording moon night-01 capture-01 --output-root results
+```
+
+**Calculations.** Stored intensity uses 0.2126 R + 0.7152 G + 0.0722 B. One decode supplies five measurements. S (`moon.gradient.v1`, code²/px²) averages squared Sobel gradient magnitude on 784 valid centers after one normalized 3 × 3 Gaussian (σ 0.5 px, Sobel divisor 8). N (`moon.residual.v1`, code units) uses residuals from a six-term quadratic fit centered at (7.5, 7.5). For offsets (1,0), (0,1), (1,1), (1,−1), (2,0), (0,2), take half the mean squared residual difference, then the square root of the equally weighted average of six components. Counts are 240, 240, 225, 225, 224 and 224 overlapping pairs. [Contrast](#local-contrast-h2) uses the same detail ROI, with 5 px primary and 3 and 7 px sensitivity windows. Scalar arithmetic independently checks nominal scores, intermediate arrays and signed changes. Missing 100% preserves absolute measurements. Session statistics require complete series separately per metric.
+
+**Review evidence.** In `measurements.csv`, read `value`, `lunar_delta` and `unit` together. Contrast is a ratio. The preview multiplies it by 100. Nominal S, N and primary C include rectangle coordinates, mean intensity, endpoint flags and placement trials. N includes six squared components. Each trial moves one pixel along an axis or uses a centered 8 × 8 noise patch or the optional second plain. `trial_deltas` compares identical perturbations to 100%. `sign_reversals` lists trials with opposite signs to the nominal change. These auxiliary diagnostics are outside the nominal scalar checks.
+
+**Registration.** The S row reports the best integer offset (x, y) in the tested image relative to the reference detail patch using Pearson correlation over ±4 px. A nonzero, tied, undefined or unavailable offset requires inspection. No automatic recentering occurs. Flags prompt manual review and do not by themselves remove numeric rows. Withhold unresolved cases from scientific interpretation. Verify feature correspondence visually even at zero offset. Shading and unresolved relief can affect N. It is not a calibrated detector-noise measurement.
 
 ## Local contrast (H2)
 

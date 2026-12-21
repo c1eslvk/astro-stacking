@@ -7,6 +7,7 @@ from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
+from ..analysis import lunar
 from ..analysis.contrast import PRIMARY, WINDOWS
 from ..domain import Measurement, Reason
 from ..verification.planetary import ContrastVerification
@@ -71,15 +72,27 @@ def sample_key(group: Row, measurement: Measurement) -> Row:
 CONTRAST_COLUMNS = "window_px scale windows minimum_mean zero_rgb maximum_rgb review_endpoints contrast_ratio delta_ratio".split()
 
 
+LUNAR_COLUMNS = "lunar_feature lunar_illumination lunar_delta roi_xywh mean_code endpoint_flag components_code_squared offset_xy correlation review_flags trials trial_deltas sign_reversals".split()
+
+
 def columns(name: str, rows: list[Row]) -> list[str]:
     fields = COLUMNS[name].split()
     if name == "measurements" and any("window_px" in row for row in rows):
         fields.extend(CONTRAST_COLUMNS)
+    if name == "measurements" and any("lunar_delta" in row for row in rows):
+        fields.extend(LUNAR_COLUMNS)
     return fields
 
 
 def build_tables(run_id: str, run: RunResult) -> Tables:
     tables: Tables = {name: [] for name in COLUMNS}
+    lunar_metadata = {
+        r.id: r.metadata
+        for obj in run.settings.registry.objects
+        if obj.object_id.casefold() == "moon"
+        for session in obj.sessions
+        for r in session.recordings
+    }
     for record in run.recordings:
         group = dict(run_id=run_id, **asdict(record.recording), role=record.role)
         checks = {
@@ -91,6 +104,15 @@ def build_tables(run_id: str, run: RunResult) -> Tables:
             (c.tested.stack, c.tested.metric_id): c.difference
             for c in record.comparisons
         }
+        reviews = {(r.stack, r.metric): r for r in record.lunar_reviews}
+        components = {
+            c.stack: c.components_code_squared
+            for c in record.verification
+            if c.metric_id == lunar.NOISE and not c.failure
+        }
+        lunar_profile = any(
+            m.metric_id in (lunar.SHARP, lunar.NOISE) for m in record.measurements
+        )
         for measurement in record.measurements:
             key = sample_key(group, measurement)
             if measurement.metric_id in WINDOWS:
@@ -115,6 +137,29 @@ def build_tables(run_id: str, run: RunResult) -> Tables:
                     else None,
                     delta_ratio=None if isinstance(change, Reason) else change,
                 )
+            if lunar_profile:
+                identity = (measurement.stack, measurement.metric_id)
+                delta = changes.get(identity)
+                for name in ("lunar_feature", "lunar_illumination"):
+                    key[name] = lunar_metadata.get(record.recording, {}).get(name)
+                key["lunar_delta"] = None if isinstance(delta, Reason) else delta
+                review = reviews.get(identity)
+                if review:
+                    rect = review.rectangle
+                    key.update(
+                        roi_xywh=(rect.x, rect.y, rect.width, rect.height),
+                        mean_code=review.mean,
+                        endpoint_flag=review.endpoints,
+                        components_code_squared=components.get(measurement.stack)
+                        if measurement.metric_id == lunar.NOISE
+                        else None,
+                        offset_xy=review.offset,
+                        correlation=review.correlation,
+                        review_flags=review.flags,
+                        trials=review.trials,
+                        trial_deltas=review.deltas,
+                        sign_reversals=review.reversals,
+                    )
             tables["measurements"].append(key | outcome(measurement.outcome))
         for comparison in record.comparisons:
             tested = comparison.tested
@@ -237,7 +282,7 @@ def write_csv(path: Path, name: str, rows: list[Row]) -> None:
             writer.writerow(
                 {
                     key: json.dumps(value, default=encode, allow_nan=False)
-                    if isinstance(value, (list, tuple))
+                    if isinstance(value, (list, tuple, dict))
                     else value
                     for key, value in row.items()
                 }

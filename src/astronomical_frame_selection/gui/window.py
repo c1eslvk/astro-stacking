@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..analysis import lunar
 from ..analysis.contrast import PRIMARY
 from ..domain import (
     Finding,
@@ -547,9 +548,10 @@ class ReviewWindow(QMainWindow):
             ):
                 return
             scores = {
-                v["stack"]["stack_id"]: v
+                (v["stack"]["stack_id"], v["metric_id"]): v
                 for v in rec.get("verification", [])
-                if v["metric_id"] == PRIMARY and not v["failure"]
+                if v["metric_id"] in (PRIMARY, lunar.SHARP, lunar.NOISE)
+                and not v["failure"]
             }
             for box, pane, label in zip(
                 self.choices, self.panes, self.contrast_labels, strict=True
@@ -557,13 +559,20 @@ class ReviewWindow(QMainWindow):
                 if box.currentIndex() < 0 or pane.pixels is None:
                     continue
                 stack = self.record.stacks[box.currentIndex()]
-                score = scores.get(stack.id.stack_id)
+                lines = []
+                for name, key in (("S", lunar.SHARP), ("N", lunar.NOISE)):
+                    item = scores.get((stack.id.stack_id, key))
+                    if item and item.get("primary") is not None:
+                        change = item.get("primary_delta")
+                        diff = "—" if change is None else f"{change:+.5g}"
+                        lines.append(f"{name} {item['primary']:.5g} · Δ{name} {diff}")
+                score = scores.get((stack.id.stack_id, PRIMARY))
                 if score and score.get("primary") is not None:
                     delta = score.get("primary_delta")
                     change = "—" if delta is None else f"{100 * delta:+.4f} pp"
-                    label.setText(
-                        f"C (5×5) {100 * score['primary']:.4f}% · ΔC {change}"
-                    )
+                    lines.append(f"C (5×5) {100 * score['primary']:.4f}% · ΔC {change}")
+                if lines:
+                    label.setText("\n".join(lines))
                     label.setToolTip(saved["run_id"])
                     label.show()
             return

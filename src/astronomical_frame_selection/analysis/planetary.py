@@ -55,20 +55,29 @@ def noise(
     rgb: Plane, region: Region | None, parameters: Parameters
 ) -> MetricTrace | Reason:
     """RMS of short-lag residual differences scaled by 1/sqrt(2), in code units."""
+    return residual_noise(rgb, 8, PAIR_COUNTS)
+
+
+def residual_noise(
+    rgb: Plane, side: int, counts: tuple[int, ...]
+) -> MetricTrace | Reason:
+    """Fit the full quadratic on a fixed square, weighting each offset equally."""
     values = intensity(rgb)
-    y, x = (np.indices((8, 8), dtype=np.float64) - 3.5).reshape(2, 64)
-    design = np.column_stack((np.ones(64), x, y, x * x, x * y, y * y))
+    y, x = (np.indices((side, side), dtype=np.float64) - (side - 1) / 2).reshape(
+        2, side**2
+    )
+    design = np.column_stack((np.ones(side**2), x, y, x * x, x * y, y * y))
     try:
         coefficients, _, rank, _ = np.linalg.lstsq(design, values.ravel(), rcond=None)
     except np.linalg.LinAlgError:
         return Reason("fit_failed", "Quadratic least-squares fit did not converge.")
     if rank != 6:
         return Reason("fit_failed", "Rank-deficient quadratic fit.")
-    residual = values - (design @ coefficients).reshape(8, 8)
+    residual = values - (design @ coefficients).reshape(side, side)
     components = []
-    for (dx, dy), count in zip(OFFSETS, PAIR_COUNTS, strict=True):
-        top, end = max(0, -dy), min(8, 8 - dy)
-        dif = residual[top + dy : end + dy, dx:] - residual[top:end, : 8 - dx]
+    for (dx, dy), count in zip(OFFSETS, counts, strict=True):
+        top, end = max(0, -dy), min(side, side - dy)
+        dif = residual[top + dy : end + dy, dx:] - residual[top:end, : side - dx]
         if dif.size != count:
             return Reason(
                 "incomplete_support", f"Expected {count} pairs at ({dx}, {dy})."

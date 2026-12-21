@@ -75,7 +75,7 @@ class Operation(QThread):
                     f"   ·   Unavailable measurements {diagnostics['unavailable_measurements']}"
                     f"   ·   Excluded purposes {diagnostics['excluded_purposes']}"
                 )
-                if self.profile in ("planetary", "contrast"):
+                if self.profile in ("planetary", "contrast", "lunar"):
                     self.details += (
                         f"\nVerified scores {diagnostics['verified_scores']} · Changes {diagnostics['verified_changes']}"
                         f" · Verification failures {diagnostics['verification_failures']}"
@@ -161,6 +161,7 @@ class RunPanel(QWidget):
             "Planetary · verified sharpness and noise (D74)", "planetary"
         )
         self.profile.addItem("Contrast · local RMS (H2)", "contrast")
+        self.profile.addItem("Lunar · sharpness, noise and contrast", "lunar")
         form.addWidget(self.profile)
         self.description = QLabel()
         self.description.setWordWrap(True)
@@ -247,6 +248,8 @@ class RunPanel(QWidget):
         self.description.setText(
             "Main recordings only. Verify one detail ROI (Jupiter 14 × 16, Saturn 10 × 12) and a separate 8 × 8 on-object noise ROI. Width × height in pixels. Includes signed changes and Pareto."
             if self.profile.currentData() == "planetary"
+            else "Moon: 32 × 32 detail, 16 × 16 smooth on-object noise, optional 16 × 16 lunar control. Leave 4 px around detail. Review terrain and shadows. No recommendations."
+            if self.profile.currentData() == "lunar"
             else "One verified detail ROI in pixels: Jupiter 14 × 16, Saturn 10 × 12, Moon 32 × 32. Median RMS contrast at 5 px, sensitivity at 3 and 7 px. Check shadows and clipping."
             if self.profile.currentData() == "contrast"
             else "Analyze saves the mean red value for each stack and verified detail region."

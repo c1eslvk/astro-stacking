@@ -24,6 +24,7 @@ COLORS = {
     RegionPurpose.DETAIL: "#5fe1ff",
     RegionPurpose.ON_OBJECT_NOISE: "#ffbf58",
     RegionPurpose.BACKGROUND_NOISE: "#ee94ff",
+    RegionPurpose.LUNAR_CONTROL: "#80ed99",
 }
 
 

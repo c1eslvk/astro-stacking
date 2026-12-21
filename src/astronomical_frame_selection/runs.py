@@ -17,6 +17,7 @@ from time import perf_counter
 from typing import Iterator
 from uuid import uuid4
 
+from .analysis import lunar
 from .analysis.comparisons import ParetoInputs
 from .analysis.contrast import CONTRAST, WINDOWS
 from .analysis.metrics import MetricCatalog, Parameters
@@ -25,7 +26,7 @@ from .domain import AnalysisPurpose, RecordingId
 from .reporting import figures
 from .reporting.tables import COLUMNS, Tables, build_tables, encode, write_csv
 from .storage.paths import io_path
-from .verification.planetary import CONTRAST_LIMITS, LIMITS
+from .verification.planetary import CONTRAST_LIMITS, LIMITS, LUNAR_LIMITS
 from .workflow import (
     Progress,
     RecordingResult,
@@ -268,7 +269,14 @@ def configuration(settings: RunSettings) -> dict:
         result["verification"] = dict(
             method="planetary.scalar.v1", limits=LIMITS, change_ulp_per_subtraction=1
         )
-    if any(m["implementation_id"] in WINDOWS for m in metrics):
+    if any(m["implementation_id"] in (lunar.SHARP, lunar.NOISE) for m in metrics):
+        result["verification"] = dict(
+            method="moon.scalar.v1", limits=LUNAR_LIMITS, change_ulp_per_subtraction=1
+        )
+        result["lunar_review"] = dict(
+            search_radius_px=4, placement_px=1, nested_noise_px=8, recommendations=False
+        )
+    elif any(m["implementation_id"] in WINDOWS for m in metrics):
         result["verification"] = dict(
             method="contrast.integer.v1",
             limits=CONTRAST_LIMITS,
@@ -396,6 +404,11 @@ def analyze_and_save(
                     inspection=record.inspection,
                     findings=record.findings,
                     verification=record.verification,
+                    **(
+                        {"lunar_reviews": record.lunar_reviews}
+                        if record.lunar_reviews
+                        else {}
+                    ),
                     compared=bool(record.eligibility),
                 )
             )
@@ -537,6 +550,8 @@ def run_profile(
 
     if profile == "planetary":
         definitions, pareto = PLANETARY, PARETO
+    elif profile == "lunar":
+        definitions, pareto = lunar.LUNAR, None
     elif profile == "contrast":
         definitions, pareto = CONTRAST, None
     elif profile == "diagnostic":

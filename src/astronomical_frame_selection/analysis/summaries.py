@@ -14,6 +14,7 @@ from ..domain import (
     Reason,
     RecordingId,
 )
+from . import lunar
 from .comparisons import Comparison, ParetoInputs
 from .contrast import WINDOWS
 from .metrics import ResolvedSelection
@@ -172,7 +173,15 @@ def _paired_median(
             if c.tested.metric_id == metric_id
             and c.tested.retained_percent == percentage
         ]
-        if metric_id in WINDOWS and any(
+        if metric_id in (lunar.SHARP, lunar.NOISE) and any(
+            c.tested.metric_id == metric_id and isinstance(c.difference, Reason)
+            for c in record.comparisons
+        ):
+            reason = Reason(
+                "incomplete_lunar_series",
+                "A lunar setting is unavailable for this metric.",
+            )
+        elif metric_id in WINDOWS and any(
             c.tested.metric_id == metric_id and isinstance(c.difference, Reason)
             for c in record.comparisons
         ):

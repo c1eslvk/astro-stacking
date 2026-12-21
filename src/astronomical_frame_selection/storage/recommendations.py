@@ -21,6 +21,10 @@ def _complete(points: tuple[Point, ...], expected: list) -> None:
 
 
 def _supported(key: RecordingId, role: str) -> None:
+    if key.object_id.casefold() == "moon":
+        raise ValueError(
+            "Lunar recommendations await scientific validation. Only main Jupiter and Saturn recordings are eligible."
+        )
     if key.object_id.casefold() not in ("jupiter", "saturn") or role != "main":
         raise ValueError(
             "Only main Jupiter and Saturn recordings have approved measurements."

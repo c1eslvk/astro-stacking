@@ -199,6 +199,7 @@ def iter_measurements(
     *,
     before_metric: Callable[[int, str], None] | None = None,
     roi_unavailable: Reason | None = None,
+    unavailable_metrics: Mapping[str, Reason] | None = None,
     check_trace: TraceCheck | None = None,
 ) -> Iterator[Measurement]:
     """Yield finished values and allow the caller to stop before the next metric."""
@@ -216,6 +217,7 @@ def iter_measurements(
         if before_metric is not None:
             before_metric(index, definition.implementation_id)
         applicable = [r for r in regions if r.purpose == definition.purpose]
+        blocked = (unavailable_metrics or {}).get(definition.implementation_id)
         for region in applicable or [None]:
             yield Measurement(
                 stack=stack.id,
@@ -225,7 +227,8 @@ def iter_measurements(
                 outcome=(
                     roi_unavailable
                     if roi_unavailable and definition.purpose is not None
-                    else _evaluate(
+                    else blocked
+                    or _evaluate(
                         metric,
                         pixels,
                         size,

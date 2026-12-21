@@ -48,10 +48,18 @@ def sharpness(detail: Sequence) -> dict:
 
 def noise(patch: Sequence) -> dict:
     """Orthogonal projection and enumeration of all unordered short-lag pairs."""
+    return project(patch, 8, 21, [56, 56, 49, 49, 48, 48])
+
+
+def project(patch: Sequence, side: int, second: int, counts: list[int]) -> dict:
+    """Use centered odd coordinates and orthogonal square terms."""
     a = codes(patch)
-    # Orthogonal grid polynomials on odd integer coordinates -7,...,7.
-    coords = [(2 * x - 7, 2 * y - 7) for y in range(8) for x in range(8)]
-    basis = list(zip(*[(1, x, y, x * x - 21, x * y, y * y - 21) for x, y in coords]))
+    coords = [
+        (2 * x - side + 1, 2 * y - side + 1) for y in range(side) for x in range(side)
+    ]
+    basis = list(
+        zip(*[(1, x, y, x * x - second, x * y, y * y - second) for x, y in coords])
+    )
     samples = sum(a, [])
     weights = [
         fsum(v * t for v, t in zip(samples, b)) / sum(t * t for t in b) for b in basis
@@ -60,15 +68,15 @@ def noise(patch: Sequence) -> dict:
         s - fsum(w * b[i] for w, b in zip(weights, basis))
         for i, s in enumerate(samples)
     ]
-    r = [errors[i : i + 8] for i in range(0, 64, 8)]
+    r = [errors[i : i + side] for i in range(0, side**2, side)]
     pairs = {key: [] for key in [(1, 0), (0, 1), (1, 1), (1, -1), (2, 0), (0, 2)]}
-    for i in range(64):
+    for i in range(side**2):
         for j in range(i):
-            dx, dy = i % 8 - j % 8, i // 8 - j // 8
+            dx, dy = i % side - j % side, i // side - j // side
             if dx * dx + dy * dy <= 4:
                 key = (dx, dy) if dx >= 0 else (-dx, -dy)
                 pairs[key].append((errors[i] - errors[j]) ** 2)
-    if [len(g) for g in pairs.values()] != [56, 56, 49, 49, 48, 48]:
+    if [len(g) for g in pairs.values()] != counts:
         raise ArithmeticError("Unexpected independent pair counts")
     v = [fsum(g) / (2 * len(g)) for g in pairs.values()]
     return dict(patch=a, residual=r, components=v, score=sqrt(fsum(v) / 6))

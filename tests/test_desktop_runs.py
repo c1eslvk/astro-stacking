@@ -384,6 +384,45 @@ def test_unwritable_output_reports_failure_and_allows_retry(panel, tmp_path):
     assert panel.status.text() == "Validation complete"
 
 
+def test_lunar_profile_gui_cli_and_review(desktop, panel, tmp_path):
+    from test_lunar import lunar_fixture
+
+    from astronomical_frame_selection.gui.project import RecordingForm
+
+    path = lunar_fixture(tmp_path / "moon")
+    desktop.open_registry(path)
+    select(desktop, 0)
+    form = RecordingForm(desktop, desktop.registry)
+    assert form.fields["lunar_feature"].isEnabled()
+    form.close()
+    panel.profile.setCurrentIndex(panel.profile.findData("lunar"))
+    panel.scope.setCurrentIndex(1)
+    panel.analyze_button.click()
+    until(lambda: panel.job is None)
+    assert panel.status.text() == "Analysis complete", panel.log.toPlainText()
+    assert "Verified scores 15" in panel.log.toPlainText()
+    panel.view.click()
+    gui = desktop.results.saved
+    assert "lunar_delta" in desktop.results.model.fields
+    assert "review_alignment" in desktop.results.summary.toPlainText()
+    assert desktop.results.artifact("measurements.csv")
+    desktop.tabs.setCurrentIndex(0)
+    desktop.compare.setChecked(True)
+    for label in desktop.contrast_labels:
+        assert all(delta in label.text() for delta in ("ΔS", "ΔN", "ΔC"))
+    desktop.editor.remove()
+    assert not any(label.text() for label in desktop.contrast_labels)
+    result = invoke(
+        tmp_path, "analyze", "--profile", "lunar", "--registry", path, "--all"
+    )
+    assert result.returncode == 0, result.stderr
+    assert "review_alignment" in result.stderr
+    cli = runs.read_run(Path(result.stdout.strip()))
+    assert cli["settings"] == gui["settings"] and cli["recordings"] == gui["recordings"]
+    for key, rows in cli["tables"].items():
+        assert gui["tables"][key] == [dict(row, run_id=gui["run_id"]) for row in rows]
+
+
 def test_contrast_profile_gui_cli_and_review(desktop, panel, tmp_path):
     from test_contrast import fixture
 

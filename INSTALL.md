@@ -25,6 +25,10 @@ uv sync --locked --no-dev --extra gui
 
 Keep the editable source and its environment together. Reinstall after moving the folder. Store input data, projects and results outside the installation. Retain RELEASE.json with the run ID because an extracted installation has no Git revision in its run snapshot.
 
+## Prepare a lunar recording
+
+For a Moon pilot use the [lunar instructions](README.md#lunar-analysis). Select a verified 32 × 32 detail ROI and a disjoint 16 × 16 smooth on-object ROI. Select **Lunar** or use `--profile lunar`. The profile measures sharpness, residual variation and contrast together. Lunar recommendations remain disabled pending scientific validation.
+
 ## Prepare a planetary recording
 
 1. Follow [Create a project](README.md#create-a-project-on-the-desktop) to add a main Jupiter or Saturn recording. Map one aligned, unsharpened, uncompressed RGB16 TIFF per configured retention percentage including 100%.

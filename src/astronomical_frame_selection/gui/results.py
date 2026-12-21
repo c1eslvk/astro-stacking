@@ -60,7 +60,20 @@ class Evidence(QAbstractTableModel):
             if rows
             else []
         )
-        if "contrast_ratio" in self.fields:
+        if "lunar_delta" in self.fields:
+            priority = [
+                "percentage",
+                "metric_id",
+                "value",
+                "lunar_delta",
+                "unit",
+                "review_flags",
+                "sign_reversals",
+                "offset_xy",
+                "reason",
+            ]
+            self.fields = priority + [k for k in self.fields if k not in priority]
+        elif "contrast_ratio" in self.fields:
             priority = [
                 "percentage",
                 "window_px",
@@ -321,6 +334,10 @@ class Results(QWidget):
                 if key in saved:
                     overview.append(str(saved[key]))
             settings = saved.get("settings") or {}
+            if settings.get("lunar_review"):
+                overview.append(
+                    "Lunar review · No recommendation. Check terrain, shadows and alignment before using paired changes. Trials are diagnostics only."
+                )
             for metric in settings.get("metrics", []):
                 overview.append(
                     f"{metric['implementation_id']}   [{metric['unit']}]   {display(metric['parameters'])}"
@@ -342,6 +359,11 @@ class Results(QWidget):
                 overview.append(
                     f"\n{scope}   [{rec['role']}]   ROI verified {rec['inspection']['verified']}   Compared {rec['compared']}"
                 )
+                for review_row in rec.get("lunar_reviews", []):
+                    if review_row["flags"]:
+                        overview.append(
+                            f"  {review_row['stack']['stack_id']} {review_row['metric']} — {', '.join(review_row['flags'])}"
+                        )
                 for check in rec.get("verification", []):
                     if check["failure"]:
                         overview.append(

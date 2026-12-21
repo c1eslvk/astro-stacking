@@ -6,12 +6,13 @@ from math import isfinite, ulp
 import numpy as np
 from numpy.typing import NDArray
 
+from ..analysis import lunar
 from ..analysis.comparisons import Comparison
 from ..analysis.contrast import WINDOWS
 from ..analysis.metrics import MetricTrace
 from ..analysis.planetary import NOISE_ID, SHARPNESS_ID
 from ..domain import Reason, Region, StackId
-from . import contrast_scalar, planetary_scalar
+from . import contrast_scalar, lunar_scalar, planetary_scalar
 
 CONTRAST_LIMITS = {
     "window_means": (1e-10, 1e-12),
@@ -31,6 +32,16 @@ LIMITS = {
     SHARPNESS_ID: (1e-8, 1e-10),
     NOISE_ID: (1e-9, 1e-10),
 }
+
+
+LUNAR_LIMITS = {k: v for k, v in LIMITS.items() if k not in (SHARPNESS_ID, NOISE_ID)}
+LUNAR_LIMITS.update(
+    {
+        lunar.SHARP: LIMITS[SHARPNESS_ID],
+        lunar.NOISE: LIMITS[NOISE_ID],
+        **CONTRAST_LIMITS,
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -56,6 +67,8 @@ class Verification:
 
     @property
     def limits(self) -> dict[str, tuple[float, float]]:
+        if self.metric_id in (lunar.SHARP, lunar.NOISE):
+            return LUNAR_LIMITS
         return CONTRAST_LIMITS if self.metric_id in WINDOWS else LIMITS
 
     def fail(self, stage: str) -> Reason:
@@ -103,6 +116,10 @@ class Verification:
         self.stages["rgb"] = StageCheck(working.size, 0.0, 0.0)
         if self.metric_id in WINDOWS:
             reference = contrast_scalar.reference(patch, WINDOWS[self.metric_id])
+        elif self.metric_id in (lunar.SHARP, lunar.NOISE):
+            reference = lunar_scalar.reference(
+                patch, detail=self.metric_id == lunar.SHARP
+            )
         elif self.metric_id == SHARPNESS_ID:
             reference = planetary_scalar.sharpness(patch)
         elif self.metric_id == NOISE_ID:
@@ -171,6 +188,8 @@ def verify_changes(
         m = row.tested
         if isinstance(row.difference, Reason) or m.metric_id not in (
             *WINDOWS,
+            lunar.SHARP,
+            lunar.NOISE,
             SHARPNESS_ID,
             NOISE_ID,
         ):

@@ -5,12 +5,14 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import Event
 
+from .analysis import lunar
 from .analysis.comparisons import (
     ParetoInputs,
     compare_recording,
     recording_eligibility,
 )
 from .analysis.contrast import WINDOWS
+from .analysis.lunar_review import LunarReview, Review
 from .analysis.metrics import (
     ConfigurationError,
     MetricCatalog,
@@ -77,6 +79,7 @@ class RecordingResult(RecordingEvidence):
     findings: tuple[Finding | VariantFinding, ...]
     measurements: tuple[Measurement, ...]
     verification: tuple[Verification, ...] = ()
+    lunar_reviews: tuple[Review, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -101,6 +104,7 @@ def _measure(
     findings: list[Finding | VariantFinding],
     checks: list[Verification],
     role: DatasetRole,
+    review: LunarReview | None,
 ) -> None:
     stack = item.stack
     try:
@@ -152,6 +156,17 @@ def _measure(
             roi_reason = Reason(
                 "overlapping_roi", "Detail and noise regions must be disjoint."
             )
+    blocked = {}
+    if review is not None:
+        if stack.id.recording.object_id.casefold() != "moon":
+            roi_reason = Reason(
+                "unsupported_target", "The lunar profile requires object ID moon."
+            )
+        elif _overlapping_patches(regions):
+            blocked[lunar.NOISE] = Reason(
+                "overlapping_roi", "Choose a noise patch disjoint from detail."
+            )
+    start = len(measurements)
     measurements.extend(
         iter_measurements(
             stack,
@@ -161,8 +176,11 @@ def _measure(
             check_trace=check_trace,
             before_metric=before_metric,
             roi_unavailable=roi_reason,
+            unavailable_metrics=blocked,
         )
     )
+    if review is not None and roi_reason is None:
+        review.collect(stack, pixels, regions, measurements[start:])
 
 
 def _overlapping_patches(regions: Sequence[Region]) -> bool:
@@ -257,6 +275,13 @@ def prepare_run(
     registry = _load_registry(path, expected_sha256)
     selected = _select(registry, recordings)
     metrics = catalog.resolve(selections)
+    ids = {m.definition.implementation_id for m in metrics}
+    if ids.intersection((lunar.SHARP, lunar.NOISE)) and (
+        pareto or ids.intersection((SHARPNESS_ID, NOISE_ID))
+    ):
+        raise ConfigurationError(
+            "Lunar measurements are separate and have no approved Pareto selection."
+        )
     if any(m.definition.implementation_id in WINDOWS for m in metrics) and any(
         m.definition.implementation_id in (SHARPNESS_ID, NOISE_ID) for m in metrics
     ):
@@ -324,6 +349,14 @@ def execute_run(
         usable = [h for h in inspection.headers if h.stack.id not in ambiguous]
         measured: list[Measurement] = []
         checks: list[Verification] = []
+        review = (
+            LunarReview()
+            if any(
+                m.definition.implementation_id in (lunar.SHARP, lunar.NOISE)
+                for m in metrics
+            )
+            else None
+        )
         try:
             for n, item in enumerate(usable):
                 checkpoint(
@@ -338,6 +371,7 @@ def execute_run(
                     findings,
                     checks,
                     recording.role,
+                    review,
                 )
             checkpoint(Progress("compare", recording.id, index, len(selected)))
         except _Cancelled as stop:
@@ -371,6 +405,14 @@ def execute_run(
         results[-1] = replace(
             results[-1],
             comparisons=comparisons,
+            lunar_reviews=review.finish(
+                {
+                    (c.tested.stack, c.tested.metric_id): c.difference
+                    for c in comparisons
+                }
+            )
+            if review
+            else (),
             eligibility=eligibility,
             membership=recording_front(
                 recording.id,

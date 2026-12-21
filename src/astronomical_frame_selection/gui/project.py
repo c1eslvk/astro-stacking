@@ -118,18 +118,33 @@ class RecordingForm(Form):
             ("original_frame_count", "Original frames"),
             ("eligible_frame_pool", "Eligible frames"),
             ("deviations", "Notes"),
+            ("lunar_feature", "Lunar feature"),
+            ("lunar_illumination", "Phase / illumination"),
         ):
             field = QLineEdit()
             self.fields[key] = field
             self.form.addRow(label, field)
+        self.session.currentIndexChanged.connect(self.lunar_fields)
+        self.lunar_fields()
         self.finish()
+
+    def lunar_fields(self) -> None:
+        moon = bool(
+            self.session.currentData()
+            and self.session.currentData()[0].casefold() == "moon"
+        )
+        for key in ("lunar_feature", "lunar_illumination"):
+            self.form.setRowVisible(self.fields[key], moon)
+            self.fields[key].setEnabled(moon)
 
     def save(self) -> Registry:
         self.identity = RecordingId(
             *self.session.currentData(), self.name.text().strip()
         )
         metadata = {
-            key: w.text().strip() for key, w in self.fields.items() if w.text().strip()
+            key: w.text().strip()
+            for key, w in self.fields.items()
+            if w.isEnabled() and w.text().strip()
         }
         for key in ("original_frame_count", "eligible_frame_pool"):
             if key in metadata:
