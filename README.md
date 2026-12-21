@@ -2,7 +2,7 @@
 
 Compare unsharpened RGB16 TIFF stacks from the same recording at different frame retention settings. Review matching regions side by side, validate a collection and export measurements, tables and plots. Stacking takes place in external software.
 
-**Analysis profiles.** Both interfaces default to diagnostic red-channel means over the whole stack and each verified detail region. Choose [Planetary](#planetary-analysis) for independently checked disk sharpness and residual variation, paired changes, Pareto fronts and [stack recommendations](#stack-recommendations).
+**Analysis profiles.** Both interfaces default to diagnostic red-channel means over the whole stack and each verified detail region. Choose [Planetary](#planetary-analysis) for independently checked disk sharpness and residual variation, paired changes, Pareto fronts and [stack recommendations](#stack-recommendations). Choose [Contrast](#local-contrast-h2) for independent H2 measurements on Jupiter, Saturn and the Moon.
 
 ## Install on Windows
 
@@ -25,7 +25,7 @@ For a command-line installation only, use `uv sync --locked --no-dev`. Keep the 
 2. Select **Add session…**, choose or type an object ID and give the session an ID. Use **Add recording…** to select the session, enter a recording ID and choose main or pilot. Date, equipment, optics, camera settings and counts are optional. Open **Recording details…** to inspect source information and reasons for unknown values.
 3. Select the recording and choose **Import TIFFs…** → **Select TIFF files…**. Use unsharpened, uncompressed RGB16 TIFF stacks from that recording with the same geometry, alignment, scale and processing. Check each proposed mapping against your stacking settings. A numeric filename suffix can suggest a percentage. Select the correct file for each row and enter actual contributor counts only when known. Hover over the filename or digest for the full path or SHA-256.
 4. Select **Save** to link the mapped files. Resolve conflicts and review any warnings about reused files, identical copies or missing percentages. Only mapped files are registered. Import uses relative links for files inside the project folder and absolute links otherwise. Keep linked files in place. Adding a missing variant preserves existing rectangles and requires a fresh review.
-5. Follow [Desktop stack review](#desktop-stack-review), then [Desktop execution and results](#desktop-execution-and-results). For Jupiter and Saturn see [Planetary analysis](#planetary-analysis). Lunar projects support intake, review and diagnostics. The planetary metrics exclude the Moon.
+5. Follow [Desktop stack review](#desktop-stack-review), then [Desktop execution and results](#desktop-execution-and-results). For Jupiter and Saturn see [Planetary analysis](#planetary-analysis). Lunar projects support intake, review, diagnostics and local contrast. The planetary metrics exclude the Moon.
 
 The project controls append sessions, recordings and missing variants. They do not overwrite existing assignments. The registry also supports the manual format below for CLI use.
 
@@ -103,6 +103,17 @@ The browser checks new exports against the SHA-256 values in their snapshot befo
 
 View **Scores** and **Summary**, preview the figure or inspect the original run ID and provenance. The viewer distinguishes external study-script results from native application runs. It reads no source TIFFs, extracts no archive files and creates no replacement run. **Copy export to folder…** checks the selected published file again before copying it to a new destination.
 
+## Local contrast (H2)
+
+1. Select **one detail ROI** on the unsharpened 100% stack and verify the same coordinates on every variant before viewing scores. Use object IDs `jupiter` (14 × 16 px, belt transition), `saturn` (10 × 12 px, disk excluding rings) or `moon` (32 × 32 px, textured illuminated relief). Sizes are width × height. Avoid sky, clipped areas and deep shadows. The lunar size needs observational validation. Record the feature and illumination for comparison across sessions.
+2. Select **Contrast · local RMS (H2)** under **Validate and analyze**. Choose the scope and **Analyze and save**. The equivalent CLI command is `afs analyze --registry experiment.json --profile contrast --all --output-root results`. No noise ROI is required. Existing planetary measurements stay separate. This profile does not select winners.
+3. In **Saved runs**, open **Measurements** and filter for `primary` (5 px) or `sensitivity` (3 and 7 px). Inspect **Figures** for each recording and session. With the saved contrast run open, return to **Stack review** and enable **Compare**. Matching verified images show primary C in percent and ΔC in percentage points. Editing the ROI hides those values.
+4. In `measurements.csv`, `contrast_ratio` is the unrounded dimensionless C and `delta_ratio` is C minus that recording's 100% C. Multiply by 100 for the displayed units. Inspect the window count, minimum mean and endpoint counts in RGB order. Review flagged regions for possible clipping or dark background. A code of 0 or 65535 alone does not establish clipping. A window of zero mean invalidates the entire score at that scale. Missing references leave absolute values available. See `comparisons.csv` for omission reasons. Session medians use complete series separately per scale, role and object.
+
+For each complete stride-one square, compute the population standard deviation of stored intensity (0.2126 R + 0.7152 G + 0.0722 B) divided by its mean. Take the median across all windows, averaging the central two for even counts. No smoothing, gamma adjustment, padding or noise correction is applied. At 5 px the three ROI sizes yield 120, 48 and 784 overlapping windows. They are dependent samples. Noise, texture and shading can all raise C. Interpret changes within a recording alongside S and N where available.
+
+An independent scalar check uses integer codes J = 2126 R + 7152 G + 722 B and computes sqrt(n ΣJ² − (ΣJ)²) / ΣJ. The verifier checks the original pixels, every mean and ratio, the median and signed changes. See `run.json` for metric IDs, fixed settings, tolerances, counts and discrepancies. Numerical agreement alone cannot establish suitability for a particular feature.
+
 ## Planetary analysis
 
 1. Use a `main` recording with object ID `jupiter` or `saturn`. Review the same two rectangles across every stack and save the review. Use one **detail** rectangle of 14 × 16 pixels for Jupiter or 10 × 12 for Saturn (width × height). Use one separate **on-object noise** rectangle of 8 × 8 pixels on a smooth illuminated part of the disk. Check alignment and avoid the limb, rings, shadows and clipped pixels.
@@ -162,7 +173,7 @@ Read redirected stdout and stderr as UTF-8. On Windows, supply ordinary paths fo
 | Exit | Meaning |
 |---|---|
 | 0 | Completed, possibly with local findings or exclusions |
-| 1 | Operational failure or a planetary numerical verification failure |
+| 1 | Operational failure or a numerical verification failure |
 | 2 | Invalid arguments or an unknown or ambiguous recording |
 | 130 | Ctrl+C stopped the operation at a checkpoint. Analysis prints the saved partial directory when publication succeeds. |
 

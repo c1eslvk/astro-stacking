@@ -10,6 +10,7 @@ from .analysis.comparisons import (
     compare_recording,
     recording_eligibility,
 )
+from .analysis.contrast import WINDOWS
 from .analysis.metrics import (
     ConfigurationError,
     MetricCatalog,
@@ -49,7 +50,7 @@ from .storage.inspection import (
 )
 from .storage.registry import RegistryError, read_registry, resolve_scope
 from .storage.tiff import StackReadError, decode_tiff
-from .verification.planetary import Verification, verify_changes
+from .verification.planetary import ContrastVerification, Verification, verify_changes
 
 
 @dataclass(frozen=True)
@@ -126,7 +127,8 @@ def _measure(
                 key,
             )
         )
-        check = Verification(stack.id, key, region.region_id)
+        verifier = ContrastVerification if key in WINDOWS else Verification
+        check = verifier(stack.id, key, region.region_id)
         checks.append(check)
         try:
             return check.check(pixels, region, source, trace)
@@ -255,6 +257,10 @@ def prepare_run(
     registry = _load_registry(path, expected_sha256)
     selected = _select(registry, recordings)
     metrics = catalog.resolve(selections)
+    if any(m.definition.implementation_id in WINDOWS for m in metrics) and any(
+        m.definition.implementation_id in (SHARPNESS_ID, NOISE_ID) for m in metrics
+    ):
+        raise ConfigurationError("Use separate contrast and planetary profiles.")
     if pareto is not None:
         definitions = {m.definition.implementation_id: m.definition for m in metrics}
         for key, outcome, purpose in (

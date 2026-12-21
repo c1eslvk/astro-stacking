@@ -10,6 +10,7 @@ from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.transforms import Bbox
 
+from ..analysis.contrast import PRIMARY, WINDOWS
 from .tables import Row, Tables
 
 type Panel = tuple[str, list[Row]]
@@ -121,8 +122,15 @@ def draw_values(ax: Axes, name: str, rows: list[Row]) -> None:
     }[kind]
     roi = f" / {first['roi_id']}" if first.get("roi_id") else ""
     metric = first.get("metric_id") or "Recurrence"
+    if metric in WINDOWS:
+        size = WINDOWS[metric]
+        metric = f"Contrast {size}×{size} " + (
+            "primary" if metric == PRIMARY else "sensitivity"
+        )
+        if kind in ("comparisons", "median_change"):
+            ax.axhline(0, color="#777777", linewidth=0.8, linestyle="--")
     ax.set_ylabel(f"{metric} ({first['unit']})")
-    ax.set_xlabel("Retained frames (%)")
+    ax.set_xlabel("Configured frames (%)")
     available = [r for r in rows if r["status"] == "available"]
     ax.set_title(f"{label}{roi} · {len(available)}/{len(rows)} rows available")
     xs = display_axis(ax, "x", [row["percentage"] for row in rows])

@@ -1,4 +1,4 @@
-"""Check D74 outputs before they can enter comparisons or Pareto summaries."""
+"""Check verified image metrics before they can enter comparisons or Pareto summaries."""
 
 from dataclasses import dataclass, field, replace
 from math import isfinite, ulp
@@ -7,10 +7,17 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ..analysis.comparisons import Comparison
+from ..analysis.contrast import WINDOWS
 from ..analysis.metrics import MetricTrace
 from ..analysis.planetary import NOISE_ID, SHARPNESS_ID
 from ..domain import Reason, Region, StackId
-from . import planetary_scalar
+from . import contrast_scalar, planetary_scalar
+
+CONTRAST_LIMITS = {
+    "window_means": (1e-10, 1e-12),
+    "window_ratios": (1e-14, 1e-12),
+    **{key: (1e-14, 1e-12) for key in WINDOWS},
+}
 
 # Absolute and relative tolerances. The absolute term has the units of the stage.
 LIMITS = {
@@ -47,6 +54,10 @@ class Verification:
     delta_limit: float | None = None
     failure: Reason | None = None
 
+    @property
+    def limits(self) -> dict[str, tuple[float, float]]:
+        return CONTRAST_LIMITS if self.metric_id in WINDOWS else LIMITS
+
     def fail(self, stage: str) -> Reason:
         self.failure = Reason(
             "verification_failed", f"{self.metric_id} on {self.stack.stack_id}: {stage}"
@@ -59,7 +70,7 @@ class Verification:
             return self.fail(f"{name} support mismatch")
         if not (np.isfinite(left).all() and np.isfinite(right).all()):
             return self.fail(f"{name} non-finite value")
-        absolute, relative = LIMITS[name]
+        absolute, relative = self.limits[name]
         limits = np.maximum(
             absolute, relative * np.maximum(np.abs(left), np.abs(right))
         )
@@ -90,7 +101,9 @@ class Verification:
         if not np.array_equal(patch, working):
             return self.fail("source sample mismatch")
         self.stages["rgb"] = StageCheck(working.size, 0.0, 0.0)
-        if self.metric_id == SHARPNESS_ID:
+        if self.metric_id in WINDOWS:
+            reference = contrast_scalar.reference(patch, WINDOWS[self.metric_id])
+        elif self.metric_id == SHARPNESS_ID:
             reference = planetary_scalar.sharpness(patch)
         elif self.metric_id == NOISE_ID:
             reference = planetary_scalar.noise(patch)
@@ -115,10 +128,30 @@ class Verification:
         return self.compare(self.metric_id, trace.score, independent)
 
     def allowance(self) -> float:
-        absolute, relative = LIMITS[self.metric_id]
+        absolute, relative = self.limits[self.metric_id]
         if self.primary is None or self.independent is None:
             raise ValueError("Missing verified operands")
         return max(absolute, relative * max(abs(self.primary), abs(self.independent)))
+
+
+@dataclass
+class ContrastVerification(Verification):
+    minimum_mean: float | None = None
+    zero_rgb: tuple[int, ...] = ()
+    maximum_rgb: tuple[int, ...] = ()
+
+    def check(
+        self,
+        pixels: NDArray[np.uint16],
+        region: Region,
+        working: NDArray[np.float64],
+        trace: MetricTrace,
+    ) -> Reason | None:
+        self.zero_rgb = tuple(map(int, np.sum(working == 0, axis=(0, 1))))
+        self.maximum_rgb = tuple(map(int, np.sum(working == 65535, axis=(0, 1))))
+        if "window_means" in trace.stages:
+            self.minimum_mean = float(trace.stages["window_means"].min())
+        return super().check(pixels, region, working, trace)
 
 
 def verify_changes(
@@ -137,6 +170,7 @@ def verify_changes(
     for row in comparisons:
         m = row.tested
         if isinstance(row.difference, Reason) or m.metric_id not in (
+            *WINDOWS,
             SHARPNESS_ID,
             NOISE_ID,
         ):

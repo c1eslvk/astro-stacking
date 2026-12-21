@@ -7,7 +7,9 @@ from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
+from ..analysis.contrast import PRIMARY, WINDOWS
 from ..domain import Measurement, Reason
+from ..verification.planetary import ContrastVerification
 from ..workflow import RunResult
 
 type Row = dict[str, object]
@@ -66,12 +68,53 @@ def sample_key(group: Row, measurement: Measurement) -> Row:
     )
 
 
+CONTRAST_COLUMNS = "window_px scale windows minimum_mean zero_rgb maximum_rgb review_endpoints contrast_ratio delta_ratio".split()
+
+
+def columns(name: str, rows: list[Row]) -> list[str]:
+    fields = COLUMNS[name].split()
+    if name == "measurements" and any("window_px" in row for row in rows):
+        fields.extend(CONTRAST_COLUMNS)
+    return fields
+
+
 def build_tables(run_id: str, run: RunResult) -> Tables:
     tables: Tables = {name: [] for name in COLUMNS}
     for record in run.recordings:
         group = dict(run_id=run_id, **asdict(record.recording), role=record.role)
+        checks = {
+            (c.stack, c.metric_id): c
+            for c in record.verification
+            if isinstance(c, ContrastVerification)
+        }
+        changes = {
+            (c.tested.stack, c.tested.metric_id): c.difference
+            for c in record.comparisons
+        }
         for measurement in record.measurements:
             key = sample_key(group, measurement)
+            if measurement.metric_id in WINDOWS:
+                identity = (measurement.stack, measurement.metric_id)
+                check = checks.get(identity)
+                stage = check.stages.get("window_ratios") if check else None
+                change = changes.get(identity)
+                key.update(
+                    window_px=WINDOWS[measurement.metric_id],
+                    scale="primary"
+                    if measurement.metric_id == PRIMARY
+                    else "sensitivity",
+                    windows=stage.count if stage else None,
+                    minimum_mean=check.minimum_mean if check else None,
+                    zero_rgb=check.zero_rgb if check else None,
+                    maximum_rgb=check.maximum_rgb if check else None,
+                    review_endpoints=any(check.zero_rgb + check.maximum_rgb)
+                    if check
+                    else None,
+                    contrast_ratio=measurement.outcome
+                    if measurement.available
+                    else None,
+                    delta_ratio=None if isinstance(change, Reason) else change,
+                )
             tables["measurements"].append(key | outcome(measurement.outcome))
         for comparison in record.comparisons:
             tested = comparison.tested
@@ -148,7 +191,11 @@ def build_tables(run_id: str, run: RunResult) -> Tables:
                     )
                 )
             excluded = {e.recording for e in session.front_exclusions}
-            for recurrence in session.recurrence:
+            for recurrence in (
+                session.recurrence
+                if not any(m.metric_id in WINDOWS for m in session.medians)
+                else ()
+            ):
                 rows.append(
                     dict(
                         **group,
@@ -184,7 +231,7 @@ def build_tables(run_id: str, run: RunResult) -> Tables:
 
 def write_csv(path: Path, name: str, rows: list[Row]) -> None:
     with path.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=COLUMNS[name].split())
+        writer = csv.DictWriter(stream, fieldnames=columns(name, rows))
         writer.writeheader()
         for row in rows:
             writer.writerow(

@@ -18,13 +18,14 @@ from typing import Iterator
 from uuid import uuid4
 
 from .analysis.comparisons import ParetoInputs
+from .analysis.contrast import CONTRAST, WINDOWS
 from .analysis.metrics import MetricCatalog, Parameters
 from .analysis.planetary import PARETO, PLANETARY
 from .domain import AnalysisPurpose, RecordingId
 from .reporting import figures
 from .reporting.tables import COLUMNS, Tables, build_tables, encode, write_csv
 from .storage.paths import io_path
-from .verification.planetary import LIMITS
+from .verification.planetary import CONTRAST_LIMITS, LIMITS
 from .workflow import (
     Progress,
     RecordingResult,
@@ -266,6 +267,12 @@ def configuration(settings: RunSettings) -> dict:
     ):
         result["verification"] = dict(
             method="planetary.scalar.v1", limits=LIMITS, change_ulp_per_subtraction=1
+        )
+    if any(m["implementation_id"] in WINDOWS for m in metrics):
+        result["verification"] = dict(
+            method="contrast.integer.v1",
+            limits=CONTRAST_LIMITS,
+            change_ulp_per_subtraction=1,
         )
     return result
 
@@ -530,6 +537,8 @@ def run_profile(
 
     if profile == "planetary":
         definitions, pareto = PLANETARY, PARETO
+    elif profile == "contrast":
+        definitions, pareto = CONTRAST, None
     elif profile == "diagnostic":
         definitions, pareto = DIAGNOSTICS, None
     else:

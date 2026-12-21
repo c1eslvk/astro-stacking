@@ -384,6 +384,38 @@ def test_unwritable_output_reports_failure_and_allows_retry(panel, tmp_path):
     assert panel.status.text() == "Validation complete"
 
 
+def test_contrast_profile_gui_cli_and_review(desktop, panel, tmp_path):
+    from test_contrast import fixture
+
+    path = fixture(tmp_path / "moon")
+    desktop.open_registry(path)
+    select(desktop, 0)
+    panel.profile.setCurrentIndex(panel.profile.findData("contrast"))
+    panel.scope.setCurrentIndex(1)
+    panel.analyze_button.click()
+    until(lambda: panel.job is None)
+    assert panel.status.text() == "Analysis complete", panel.log.toPlainText()
+    assert "Verified scores 9" in panel.log.toPlainText()
+    panel.view.click()
+    gui = desktop.results.saved
+    assert "delta_ratio" in desktop.results.model.fields
+    assert desktop.results.artifact("measurements.csv")
+    desktop.tabs.setCurrentIndex(0)
+    desktop.compare.setChecked(True)
+    assert all("ΔC" in label.text() for label in desktop.contrast_labels)
+    desktop.editor.remove()
+    assert all(not label.text() for label in desktop.contrast_labels)
+    result = invoke(
+        tmp_path, "analyze", "--profile", "contrast", "--registry", path, "--all"
+    )
+    assert result.returncode == 0, result.stderr
+    cli = runs.read_run(Path(result.stdout.strip()))
+    assert gui["settings"] == cli["settings"]
+    assert gui["recordings"] == cli["recordings"]
+    for key, rows in cli["tables"].items():
+        assert gui["tables"][key] == [dict(row, run_id=gui["run_id"]) for row in rows]
+
+
 def test_planetary_profile_gui_cli_parity(desktop, panel, tmp_path):
     from test_planetary import planet_fixture
 

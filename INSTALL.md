@@ -29,7 +29,7 @@ Keep the editable source and its environment together. Reinstall after moving th
 
 1. Follow [Create a project](README.md#create-a-project-on-the-desktop) to add a main Jupiter or Saturn recording. Map one aligned, unsharpened, uncompressed RGB16 TIFF per configured retention percentage including 100%.
 2. In **Stack review**, check alignment and coverage on every stack. Use a detail rectangle of 14 × 16 pixels for Jupiter or 10 × 12 for Saturn and a separate 8 × 8 on-object noise rectangle on a smooth illuminated area. Choose **Verify and save…**. CLI users need a registry with the saved review.
-3. In **Validate and analyze**, validate the scope and explicitly select **Planetary** before **Analyze and save**. The default diagnostic profile measures red-channel means. It cannot recommend a stack. Lunar projects support intake, review and diagnostics.
+3. In **Validate and analyze**, validate the scope and explicitly select **Planetary** before **Analyze and save**. The default diagnostic profile measures red-channel means. It cannot recommend a stack. For local contrast on Jupiter, Saturn or the Moon choose **Contrast · local RMS (H2)** or pass `--profile contrast`. It needs one verified detail ROI (14 × 16, 10 × 12 or 32 × 32 pixels respectively). See [contrast analysis](README.md#local-contrast-h2). The Moon has no planetary recommendation.
 4. Choose **View saved run → Recommendations**. Review the trade-off, compare images and use **Export all…** for a separate decision CSV. Use **Saved runs** to reopen a previous analysis without measuring again.
 
 ## Use the CLI

@@ -15,6 +15,7 @@ from ..domain import (
     RecordingId,
 )
 from .comparisons import Comparison, ParetoInputs
+from .contrast import WINDOWS
 from .metrics import ResolvedSelection
 
 type Percentage = int | Decimal
@@ -171,7 +172,15 @@ def _paired_median(
             if c.tested.metric_id == metric_id
             and c.tested.retained_percent == percentage
         ]
-        if len(rows) > 1:
+        if metric_id in WINDOWS and any(
+            c.tested.metric_id == metric_id and isinstance(c.difference, Reason)
+            for c in record.comparisons
+        ):
+            reason = Reason(
+                "incomplete_contrast_series",
+                "A contrast setting is unavailable at this window size.",
+            )
+        elif len(rows) > 1:
             reason = Reason(
                 "roi_aggregation_unset",
                 "Multiple ROI values require an approved recording-level aggregation.",

@@ -52,7 +52,7 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         ),
         (
             "analyze",
-            "Save diagnostic means or independently checked planetary sharpness and noise.",
+            "Save diagnostic means, verified local RMS contrast or planetary sharpness and noise.",
         ),
     ):
         command = commands.add_parser(
@@ -79,9 +79,9 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         if name == "analyze":
             command.add_argument(
                 "--profile",
-                choices=("diagnostic", "planetary"),
+                choices=("diagnostic", "planetary", "contrast"),
                 default="diagnostic",
-                help="Planetary: verified main Jupiter or Saturn disk ROI, D74 metrics and Pareto. Default: diagnostic red means.",
+                help="Contrast: verified detail RMS for Jupiter, Saturn or Moon. Planetary: verified main Jupiter or Saturn disk ROI, D74 metrics and Pareto. Default: diagnostic red means.",
             )
             command.add_argument(
                 "--output-root",
@@ -185,6 +185,8 @@ def _analyze(args: argparse.Namespace, cancel: Event) -> int:
     print(
         "Planetary S and N with independent verification."
         if args.profile == "planetary"
+        else "Verified local contrast (5 px primary, 3 and 7 px sensitivity)."
+        if args.profile == "contrast"
         else "Diagnostic red-channel means only.",
         file=sys.stderr,
     )
@@ -197,7 +199,7 @@ def _analyze(args: argparse.Namespace, cancel: Event) -> int:
         profile=args.profile,
     )
     run = read_run(directory)
-    if args.profile == "planetary":
+    if args.profile in ("planetary", "contrast"):
         exclusions = dict.fromkeys(
             (
                 row["object_id"],

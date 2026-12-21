@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..reporting.tables import COLUMNS
+from ..reporting.tables import COLUMNS, columns
 from ..storage.history import PUBLISHED, HistoricalStudy, read_history
 from ..storage.paths import io_path
 from ..storage.recommendations import from_history, from_snapshot
@@ -54,12 +54,23 @@ class Evidence(QAbstractTableModel):
         self.beginResetModel()
         # Run identity stays above the table. Preserve older table schemas.
         self.fields = (
-            COLUMNS[name].split()[1:]
+            columns(name, rows)[1:]
             if name in COLUMNS
             else [key for key in rows[0] if key != "run_id"]
             if rows
             else []
         )
+        if "contrast_ratio" in self.fields:
+            priority = [
+                "percentage",
+                "window_px",
+                "scale",
+                "contrast_ratio",
+                "delta_ratio",
+                "windows",
+                "review_endpoints",
+            ]
+            self.fields = priority + [k for k in self.fields if k not in priority]
         self.rows = rows
         self.endResetModel()
 
@@ -313,6 +324,15 @@ class Results(QWidget):
             for metric in settings.get("metrics", []):
                 overview.append(
                     f"{metric['implementation_id']}   [{metric['unit']}]   {display(metric['parameters'])}"
+                )
+            review = [
+                r
+                for r in saved["tables"].get("measurements", [])
+                if r.get("review_endpoints") and r.get("scale") == "primary"
+            ]
+            if review:
+                overview.append(
+                    f"Review endpoint codes in {len(review)} detail regions. Check for clipping and shadows before interpreting contrast."
                 )
             for rec in saved["recordings"]:
                 identity = rec["recording"]

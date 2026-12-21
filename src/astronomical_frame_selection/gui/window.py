@@ -1,5 +1,6 @@
 """Desktop review of a single registry and recording at a time."""
 
+from dataclasses import asdict
 from functools import partial
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..analysis.contrast import PRIMARY
 from ..domain import (
     Finding,
     RecordingId,
@@ -94,6 +96,7 @@ class ReviewWindow(QMainWindow):
         self.scale = QLabel("100%")
         self.panes = [Preview(self.camera), Preview(self.camera)]
         self.choices = [QComboBox(), QComboBox()]
+        self.contrast_labels = [QLabel(), QLabel()]
         self.findings = QPlainTextEdit()
         self.findings.setReadOnly(True)
         self.findings.setMaximumHeight(110)
@@ -112,6 +115,7 @@ class ReviewWindow(QMainWindow):
         self.tabs.addTab(splitter, "Stack review")
         self.tabs.addTab(self.execution, "Validate and analyze")
         self.tabs.addTab(self.results, "Saved runs")
+        self.tabs.currentChanged.connect(self.update_contrast)
         self.execution.busy.connect(self.set_busy)
         self.execution.open_run.connect(self.show_run)
         left, middle, right = QWidget(), QWidget(), QWidget()
@@ -154,6 +158,9 @@ class ReviewWindow(QMainWindow):
             column = QVBoxLayout()
             views.addLayout(column, 1)
             column.addWidget(choice)
+            column.addWidget(self.contrast_labels[i])
+            self.contrast_labels[i].setWordWrap(True)
+            self.contrast_labels[i].hide()
             column.addWidget(pane, 1)
             choice.setSizeAdjustPolicy(
                 QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
@@ -515,7 +522,54 @@ class ReviewWindow(QMainWindow):
         self.update_status()
         self.redraw()
 
+    def update_contrast(self) -> None:
+        """Show only verified primary results bound to the displayed review scope."""
+        for label in self.contrast_labels:
+            label.hide()
+            label.clear()
+        if (
+            self.dirty
+            or not self.check
+            or not self.check.verified
+            or self.results.study
+        ):
+            return
+        saved = self.results.saved
+        if saved.get("status") != "complete":
+            return
+        identity = asdict(self.record.id)
+        for rec in saved["recordings"]:
+            if rec["recording"] != identity or rec["role"] != self.record.role:
+                continue
+            if (
+                rec["inspection"].get("review_scope_sha256")
+                != self.check.review_scope_sha256
+            ):
+                return
+            scores = {
+                v["stack"]["stack_id"]: v
+                for v in rec.get("verification", [])
+                if v["metric_id"] == PRIMARY and not v["failure"]
+            }
+            for box, pane, label in zip(
+                self.choices, self.panes, self.contrast_labels, strict=True
+            ):
+                if box.currentIndex() < 0 or pane.pixels is None:
+                    continue
+                stack = self.record.stacks[box.currentIndex()]
+                score = scores.get(stack.id.stack_id)
+                if score and score.get("primary") is not None:
+                    delta = score.get("primary_delta")
+                    change = "—" if delta is None else f"{100 * delta:+.4f} pp"
+                    label.setText(
+                        f"C (5×5) {100 * score['primary']:.4f}% · ΔC {change}"
+                    )
+                    label.setToolTip(saved["run_id"])
+                    label.show()
+            return
+
     def update_status(self) -> None:
+        self.update_contrast()
         active = self.check is not None
         self.session_button.setEnabled(bool(self.registry) and not self.dirty)
         self.recording_button.setEnabled(
