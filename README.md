@@ -4,6 +4,8 @@ Compare unsharpened RGB16 TIFF stacks from the same recording at different frame
 
 **Analysis profiles.** Both interfaces default to diagnostic red-channel means over the whole stack and each verified detail region. Choose [Planetary](#planetary-analysis) for independently checked disk sharpness and residual variation, paired changes, Pareto fronts and [stack recommendations](#stack-recommendations). Choose [Contrast](#local-contrast-h2) for independent H2 measurements on Jupiter, Saturn and the Moon. [Lunar](#lunar-analysis) measures Moon sharpness, short-range fluctuations and contrast together.
 
+Use [Repeatability](#repeatability-h3) to compare saved changes across observing nights without accessing source images.
+
 ## Install on Windows
 
 For a Windows source ZIP, follow [INSTALL.md](INSTALL.md) in the extracted folder. The steps below cover a Git checkout.
@@ -206,3 +208,26 @@ uv run --no-sync pytest -q tests
 ```
 
 The tests use synthetic fixtures. For programmatic access see the [workflow](src/astronomical_frame_selection/workflow.py), [metric catalog](src/astronomical_frame_selection/analysis/metrics.py) and [saved-run implementation](src/astronomical_frame_selection/runs.py).
+
+## Repeatability (H3)
+
+1. In **Repeatability → Add sources…**, select completed Planetary, Lunar or Contrast `run.json` files or a verified D74 publication `manifest.json`. Add further folders separately. The application reads saved evidence without opening TIFFs. Inspect the selected row for source metadata, flags and method errors.
+2. Before looking at results, freeze the percentages including 100 and group comparable recordings. Enter the observing date (YYYY-MM-DD) and one event ID per observing night for each target, even across midnight. Use separate strata for incompatible acquisition, processing, scale, ROI classes or lunar illumination. Check Jupiter belt transitions, Saturn disk shading and matching lunar formations manually. Exclude pilots and technical material. Review registration and placement flags.
+3. Set **Review** to `include` or `exclude`. Explain exclusions, lunar eligibility, D74 compatibility and resolved warnings in **Note**. Use **Missing event…** with date, ID, stratum and reason for a planned night without usable sources. An excluded row alone does not reserve a night. Save the plan under a new filename outside the source folders. Keep private plans local as they contain paths and metadata.
+4. Choose **Review results**. Inspect Coverage and Exclusions before Summary, Sessions, Pairs and Influence. Exclusions lists issues across all groups. Use **All scopes** for supplementary single-metric results. The chart shows recording changes, session medians and signs. Changing either neutral band previews sensitivity from cached evidence. Both default to zero.
+5. **Export report…** rechecks the sources and writes a new folder. Keep the plan (`h3.json`), primary CSV tables, PNG/PDF figures, `sensitivity.json` and checksums with runtime details in `report.json`. Reopen a plan with **Open plan…**. Changed included files require renewed review.
+
+PowerShell equivalents, using example paths
+
+```powershell
+$afs = '.\.venv\Scripts\afs.exe'
+& $afs repeatability --draft .\night1\run.json .\night2\run.json --output-root .\reports
+# Review reports\h3-draft.json in the desktop app and save as reports\reviewed.json.
+& $afs repeatability --manifest .\reports\reviewed.json --output-root .\reports
+```
+
+For manual JSON editing, retain source identity and hashes. Edit `event`, `date`, `stratum`, `review` and `note` per row. Set `percentages`, `sharpness_band` and `noise_band` at plan level. Relative source paths resolve from the plan directory. A missing row has target, event, date, stratum, review set to missing and note, with no source.
+
+**Interpretation.** For each target, stratum and setting below 100%, subtract the same recording's 100% score before taking session medians. Joint S and N use the same complete recordings across the exact planned grid. Each event has equal weight. An unordered pair agrees when both corresponding signs match and are nonzero. Any opposite signs conflict. Remaining pairs are indeterminate and stay in the denominator. One event has no rate, two give preliminary evidence. Aim for at least three comparable events with three or four recordings each. Check partial coverage and mixed signs even when all observed pairs agree.
+
+Primary signs use exact zero. Sensitivity treats absolute changes up to the selected bands as neutral (S in code²/px², N in code). Influence omits each recording in turn. Contrast changes in percentage points and planetary Pareto counts are supplementary. Only Pareto counts include 100%. The report is descriptive and does not decide the hypothesis.

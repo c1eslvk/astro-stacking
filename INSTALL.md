@@ -52,3 +52,7 @@ if ($LASTEXITCODE -ne 0) { throw "Check analysis status and findings" }
 ```
 
 Review validation findings even when the exit code is zero. Incomplete or unverified recordings can have exclusions. Inspect run.json, the CSV tables and PNG/PDF figures in the run folder. See [Stack recommendations](README.md#stack-recommendations) for alternatives, sensitivity settings and unavailable results.
+
+## Compare observing nights
+
+Use **Repeatability** with saved run files. Follow [the review and export instructions](README.md#repeatability-h3) or run `& $afs repeatability --help` for CLI options. No further image measurements or packages are required.

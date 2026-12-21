@@ -89,6 +89,20 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
                 default=Path("results"),
                 help="Parent directory for saved runs (default: results)",
             )
+    h3 = commands.add_parser(
+        "repeatability",
+        help="Compare saved changes across observing events.",
+        allow_abbrev=False,
+    )
+    mode = h3.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--manifest", type=Path, help="Reviewed H3 JSON plan")
+    mode.add_argument(
+        "--draft",
+        type=Path,
+        nargs="+",
+        help="Create a pending plan from run.json or D74 manifest.json files",
+    )
+    h3.add_argument("--output-root", type=Path, default=Path("results"))
     from .analysis.recommendations import DEFAULT, Strategy
 
     choice = commands.add_parser(
@@ -117,6 +131,8 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     if args.command == "recommend":
         if not 0 <= args.tolerance <= 100:
             parser.error("Tolerance must be between 0 and 100 percent.")
+        return args
+    if args.command == "repeatability":
         return args
     if args.recording:
         ids = parents + args.recording
@@ -288,6 +304,29 @@ def main(argv: Sequence[str] | None = None) -> int:
         ):
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     args = _arguments(argv)
+    if args.command == "repeatability":
+        import json
+
+        from .reporting.repeatability import export
+        from .storage.repeatability import check_destination, draft, load
+
+        try:
+            if args.draft:
+                plan = draft(args.draft)
+                path = args.output_root.resolve() / "h3-draft.json"
+                check_destination(plan, path.parent)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("x", encoding="utf-8") as stream:
+                    json.dump(
+                        plan, stream, indent=2, ensure_ascii=False, allow_nan=False
+                    )
+            else:
+                path = export(load(args.manifest), args.output_root)
+            print(path)
+            return 0
+        except (ValueError, OSError, ArithmeticError) as error:
+            print(f"afs: {error}", file=sys.stderr)
+            return 1
     if args.command == "recommend":
         try:
             return _recommend(args)

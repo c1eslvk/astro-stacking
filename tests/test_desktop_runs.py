@@ -384,6 +384,49 @@ def test_unwritable_output_reports_failure_and_allows_retry(panel, tmp_path):
     assert panel.status.text() == "Validation complete"
 
 
+def test_repeatability_preview_and_cli(desktop, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+    from test_repeatability import included, publication
+
+    from astronomical_frame_selection.analysis.repeatability import analyze
+    from astronomical_frame_selection.storage.repeatability import prepare
+
+    panel = desktop.repeatability
+    desktop.tabs.setCurrentWidget(panel)
+    plan = included(publication(tmp_path))
+    panel.set_plan(plan)
+    panel.calculate()
+    until(lambda: panel.job is None)
+    assert panel.tables == analyze(prepare(plan)), panel.message.text()
+    assert panel.table.rowCount() == 15
+    panel.tabs.setCurrentIndex(2)
+    assert panel.chart.scene().items()
+    panel.s.setText("1000")
+    until(lambda: not panel.timer.isActive())
+    assert panel.tables == analyze(prepare(plan), 1000, 0)
+    monkeypatch.setattr(
+        QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path / "gui")
+    )
+    panel.publish()
+    until(lambda: panel.job is None)
+    gui = next((tmp_path / "gui").glob("h3-*"))
+    result = invoke(
+        tmp_path,
+        "repeatability",
+        "--manifest",
+        gui / "h3.json",
+        "--output-root",
+        tmp_path / "cli",
+    )
+    assert result.returncode == 0, result.stderr
+    for path in [*gui.glob("*.csv"), gui / "sensitivity.json"]:
+        assert (
+            path.read_bytes() == (Path(result.stdout.strip()) / path.name).read_bytes()
+        )
+    panel.inputs.item(0, 1).setText("edited")
+    assert not panel.tables and not panel.tabs.isTabEnabled(1)
+
+
 def test_lunar_profile_gui_cli_and_review(desktop, panel, tmp_path):
     from test_lunar import lunar_fixture
 

@@ -47,6 +47,7 @@ from .editor import Editor
 from .execution import RunPanel
 from .preview import Camera, Preview
 from .project import Form, ImportForm, RecordingForm, SessionForm
+from .repeatability import Repeatability
 from .results import Results
 
 
@@ -116,6 +117,9 @@ class ReviewWindow(QMainWindow):
         self.tabs.addTab(splitter, "Stack review")
         self.tabs.addTab(self.execution, "Validate and analyze")
         self.tabs.addTab(self.results, "Saved runs")
+        self.repeatability = Repeatability()
+        self.tabs.addTab(self.repeatability, "Repeatability")
+        self.repeatability.busy.connect(self.set_h3_busy)
         self.tabs.currentChanged.connect(self.update_contrast)
         self.execution.busy.connect(self.set_busy)
         self.execution.open_run.connect(self.show_run)
@@ -212,7 +216,15 @@ class ReviewWindow(QMainWindow):
             == QMessageBox.StandardButton.Discard
         )
 
+    def set_h3_busy(self, busy: bool) -> None:
+        for index in range(3):
+            self.tabs.setTabEnabled(index, not busy)
+
     def closeEvent(self, event: QCloseEvent) -> None:
+        if self.repeatability.job is not None:
+            event.ignore()
+            self.statusBar().showMessage("Wait for the repeatability report to finish.")
+            return
         if self.execution.job is not None:
             event.ignore()
             self.tabs.setCurrentWidget(self.execution)
@@ -226,6 +238,7 @@ class ReviewWindow(QMainWindow):
     def set_busy(self, busy: bool) -> None:
         self.tabs.setTabEnabled(0, not busy)
         self.tabs.setTabEnabled(2, not busy)
+        self.tabs.setTabEnabled(3, not busy)
         if busy:
             self.statusBar().showMessage("Operation in progress")
         else:
