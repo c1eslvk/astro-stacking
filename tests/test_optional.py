@@ -68,3 +68,20 @@ def test_desktop_quick(tmp_path: Path) -> None:
     assert not q.rows and not q.review.isChecked()
     q.close()
     app.processEvents()
+
+
+@pytest.mark.gui
+@pytest.mark.parametrize("target", ["jupiter", "saturn", "moon"])
+def test_assist(target: str) -> None:
+    pytest.importorskip("PySide6")
+    from astronomical_frame_selection.gui.assist import propose
+
+    image = np.full((90, 90, 3), 20000, dtype=np.uint16)
+    image[:, :12] = 22000
+    a, b = regions(target == "moon")
+    r = propose(image, target, a, [b])
+    assert r.width == {"jupiter": 14, "saturn": 10, "moon": 32}[target]
+    assert propose(image, target, b, [r]) == b
+    image[:] = 65535
+    with pytest.raises(ValueError):
+        propose(image, target, b, [])

@@ -187,6 +187,9 @@ class ReviewWindow(QMainWindow):
         edit.addWidget(self.basis)
         edit.addWidget(QLabel("Regions   /   source pixels"))
         edit.addWidget(self.editor)
+        suggest = QPushButton("Suggest selected ROI…")
+        suggest.clicked.connect(self.suggest)
+        edit.addWidget(suggest)
         edit.addStretch()
         edit.addWidget(self.state)
         edit.addWidget(self.save_button)
@@ -639,6 +642,22 @@ class ReviewWindow(QMainWindow):
         self.verify_button.setEnabled(
             can_save and len(self.seen) == len(self.check.headers)
         )
+
+    def suggest(self) -> None:
+        from .assist import assist
+
+        if (
+            not self.record
+            or self.basis.currentIndex() < 0
+            or self.choices[0].currentIndex() < 0
+            or self.check.headers[self.basis.currentIndex()].stack
+            is not self.record.stacks[self.choices[0].currentIndex()]
+        ):
+            QMessageBox.warning(
+                self, "ROI basis", "Show the selected basis in the left pane first."
+            )
+            return
+        assist(self.editor, self.panes[0].pixels, self.record.id.object_id.casefold())
 
     def edited(self) -> None:
         self.seen.clear()

@@ -96,6 +96,13 @@ class Quick(QWidget):
             pane.rectangle.connect(self.editor.add)
             pane.changed.connect(self.redraw)
             box.currentIndexChanged.connect(lambda _, j=i: self.show_file(j))
+        from .assist import assist
+
+        suggest = QPushButton("Suggest selected ROI…")
+        suggest.clicked.connect(
+            lambda: assist(self.editor, self.panes[0].pixels, self.target.currentText())
+        )
+        self.editor.layout().addWidget(suggest, 6, 0, 1, 2)
         views.addWidget(self.editor)
         layout.addWidget(self.table)
         controls = QHBoxLayout()

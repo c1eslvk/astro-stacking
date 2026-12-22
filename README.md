@@ -235,3 +235,7 @@ Primary signs use exact zero. Sensitivity treats absolute changes up to the sele
 ### O1 · Quick Compare
 
 Drop two or more comparable TIFFs together. Confirm suggested percentages only after checking them. Draw disjoint detail and noise regions and review all variants. Compare displays absolute S, N and C, signed changes for fully labeled sets with a reference, green front members and starred A24 choices. Lunar selection is disabled. Save as project stores a separate exploratory JSON with links and hashes. Reopening requires fresh review to avoid carrying exploratory decisions into research. Export writes JSON and SVG.
+
+### O2 · Guide ROI placement
+
+Draw a rough region on the left basis, choose its purpose and use Suggest selected ROI. Within ±4 pixels of its centered standard footprint the helper checks a two-pixel margin, illumination and variation across nine tiles. It uses only one image to avoid ranking by comparison results. It cannot recognize rings, limbs or lunar terrain reliably. Start inside the disk away from rings or on illuminated terrain, adjust the pending overlay and verify every variant manually.
