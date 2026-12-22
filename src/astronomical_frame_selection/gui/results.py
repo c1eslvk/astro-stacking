@@ -553,7 +553,13 @@ class Results(QWidget):
         root = QFileDialog.getExistingDirectory(self, "New report under…")
         if root:
             try:
-                self.message.setText(f"Exported {bundle(Path(root), self.saved)}")
+                from .task import busy
+
+                saved = self.saved
+                path = busy(
+                    self, "Preparing report…", lambda: bundle(Path(root), saved)
+                )
+                self.message.setText(f"Exported {path}")
             except Exception as exc:
                 self.message.setText(f"Report failed: {exc}")
 

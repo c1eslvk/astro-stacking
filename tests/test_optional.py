@@ -19,9 +19,10 @@ def images(tmp_path: Path) -> list[Path]:
     for i, p in enumerate(paths):
         tifffile.imwrite(
             p,
-            np.random.default_rng(i).integers(
+            np.random.default_rng(42).integers(
                 10000, 30000, (80, 80, 3), dtype=np.uint16
-            ),
+            )
+            + i,
         )
     return paths
 
@@ -144,3 +145,23 @@ def test_revision(tmp_path: Path) -> None:
     )
     assert edited.objects[0].sessions[0].recordings[2].roi is None
     assert path.read_bytes() == raw and edited.study_metadata["project_notes"] == "new"
+
+
+def test_preview_only(tmp_path: Path) -> None:
+    from astronomical_frame_selection.storage.tiff import decode_tiff
+
+    paths = images(tmp_path)
+    for i, p in enumerate(paths):
+        tifffile.imwrite(p, np.full((60, 60, 3), i, dtype=np.uint8))
+    files = sources(paths)
+    with pytest.raises(ValueError, match="preview only"):
+        measure(files, "jupiter", regions(), ["", ""])
+    with pytest.raises(ValueError):
+        decode_tiff(paths[0])
+
+
+def test_shift(tmp_path: Path) -> None:
+    paths = images(tmp_path)
+    tifffile.imwrite(paths[1], np.roll(tifffile.imread(paths[0]), 2, axis=1))
+    rows = measure(sources(paths), "jupiter", regions(), ["", ""])
+    assert not select(rows, "jupiter", Strategy.SHARP, 5).winners

@@ -24,9 +24,10 @@ from PySide6.QtWidgets import (
 )
 
 from ..domain import Region, RegionPurpose
-from ..quick import Strategy, decode_tiff, measure, select, sources
+from ..quick import Strategy, measure, preview_tiff, select, sources
 from .editor import Editor
 from .preview import Camera, Preview
+from .task import busy
 
 
 class Quick(QWidget):
@@ -142,7 +143,7 @@ class Quick(QWidget):
 
     def load(self, paths: list[Path], project: dict | None = None) -> None:
         try:
-            files = sources(paths)
+            files = busy(self, "Checking TIFFs…", lambda: sources(paths))
             regions = []
             if project:
                 if [f.digest for f in files] != project["hashes"] or project[
@@ -164,7 +165,10 @@ class Quick(QWidget):
             self.table.setRowCount(len(files))
             names = []
             for i, f in enumerate(files):
-                names.append(f"{i + 1} · {f.path.name}")
+                names.append(
+                    f"{i + 1} · {f.path.name}"
+                    + (" · RGB8 preview only" if f.bits == 8 else "")
+                )
                 for j, v in enumerate([names[-1], str(f.suggestion or "")]):
                     self.cell(i, j, v)
                 box = QComboBox()
@@ -200,7 +204,7 @@ class Quick(QWidget):
         if idx >= 0:
             f = self.files[idx]
             try:
-                self.panes[i].display(decode_tiff(f.path, expected_sha256=f.digest))
+                self.panes[i].display(preview_tiff(f.path, expected_sha256=f.digest))
             except (OSError, ValueError) as exc:
                 self.panes[i].display(None, str(exc))
                 self.invalidate()
@@ -246,11 +250,14 @@ class Quick(QWidget):
         try:
             if not self.files or not self.review.isChecked():
                 raise ValueError("Import files and confirm the visual checks first.")
-            self.rows = measure(
+            args = (
                 self.files,
                 self.target.currentText(),
-                self.editor.regions,
+                self.editor.regions.copy(),
                 self.labels(),
+            )
+            self.rows = busy(
+                self, "Comparing original samples…", lambda: measure(*args)
             )
             self.plot()
         except (ValueError, OSError) as exc:

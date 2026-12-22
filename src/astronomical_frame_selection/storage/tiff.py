@@ -39,7 +39,9 @@ def _directory_end(stream: BinaryIO, layout: tifffile.TiffFormat, offset: int) -
 
 
 @contextmanager
-def _open_image(path: Path) -> Iterator[tuple[BinaryIO, tifffile.TiffPage]]:
+def _open_image(
+    path: Path, *, preview: bool = False
+) -> Iterator[tuple[BinaryIO, tifffile.TiffPage]]:
     if path.suffix.lower() not in (".tif", ".tiff"):
         raise StackReadError(path, "unsupported_profile", "expected .tif or .tiff")
     with ExitStack() as opened:
@@ -66,7 +68,7 @@ def _open_image(path: Path) -> Iterator[tuple[BinaryIO, tifffile.TiffPage]]:
                 or page.photometric != 2
                 or page.compression != 1
                 or page.samplesperpixel != 3
-                or page.bitspersample != 16
+                or page.bitspersample not in ((8, 16) if preview else (16,))
                 or page.sampleformat != 1
                 or page.extrasamples
                 or page.axes not in ("YXS", "SYX")
@@ -176,13 +178,13 @@ def _check_segments(page: tifffile.TiffPage, stream: BinaryIO) -> None:
         raise ValueError("incomplete strip or tile table")
     for i, (offset, length) in enumerate(zip(page.dataoffsets, page.databytecounts)):
         if page.is_tiled:
-            required = 2 * prod(page.chunks)
+            required = page.dtype.itemsize * prod(page.chunks)
         else:
             strips = (page.imagelength + page.rowsperstrip - 1) // page.rowsperstrip
             row = (i % strips) * page.rowsperstrip
             rows = min(page.rowsperstrip, page.imagelength - row)
             channels = 3 if page.planarconfig == 1 else 1
-            required = 2 * rows * page.imagewidth * channels
+            required = page.dtype.itemsize * rows * page.imagewidth * channels
         if offset <= 0 or length < required or offset + length > file_size:
             raise ValueError(f"missing or truncated pixel segment {i}")
         if any(offset < end and start < offset + length for start, end in metadata):
@@ -193,7 +195,17 @@ def decode_tiff(
     path: Path, *, expected_sha256: str | None = None
 ) -> NDArray[np.uint16]:
     """Decode one read-only (height, width, RGB) array from the original TIFF."""
-    with _open_image(path) as (stream, page):
+    return _decode(path, expected_sha256, False)
+
+
+def preview_tiff(path: Path, expected_sha256: str) -> NDArray[np.uint16]:
+    return _decode(path, expected_sha256, True)
+
+
+def _decode(
+    path: Path, expected_sha256: str | None, preview: bool
+) -> NDArray[np.uint16]:
+    with _open_image(path, preview=preview) as (stream, page):
         try:
             if expected_sha256 is not None:
                 stream.seek(0)
@@ -203,6 +215,8 @@ def decode_tiff(
                     )
             _check_segments(page, stream)
             pixels = page.asarray(maxworkers=1)
+            if preview and pixels.dtype == np.uint8:
+                pixels = pixels.astype(np.uint16) * 257
             if page.axes == "SYX":
                 pixels = np.moveaxis(pixels, 0, -1)
             if (

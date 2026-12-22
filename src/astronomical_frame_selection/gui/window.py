@@ -121,7 +121,12 @@ class ReviewWindow(QMainWindow):
         self.repeatability = Repeatability()
         self.tabs.addTab(self.repeatability, "Repeatability")
         self.quick = Quick()
-        self.tabs.addTab(self.quick, "Quick Compare")
+        from PySide6.QtWidgets import QScrollArea
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self.quick)
+        self.tabs.addTab(scroll, "Quick Compare")
         self.repeatability.busy.connect(self.set_h3_busy)
         self.tabs.currentChanged.connect(self.update_contrast)
         self.execution.busy.connect(self.set_busy)
@@ -226,6 +231,7 @@ class ReviewWindow(QMainWindow):
         )
 
     def set_h3_busy(self, busy: bool) -> None:
+        self.tabs.setTabEnabled(4, not busy)
         for index in range(3):
             self.tabs.setTabEnabled(index, not busy)
 
@@ -245,6 +251,7 @@ class ReviewWindow(QMainWindow):
             event.ignore()
 
     def set_busy(self, busy: bool) -> None:
+        self.tabs.setTabEnabled(4, not busy)
         self.tabs.setTabEnabled(0, not busy)
         self.tabs.setTabEnabled(2, not busy)
         self.tabs.setTabEnabled(3, not busy)

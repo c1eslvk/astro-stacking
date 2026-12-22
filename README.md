@@ -247,3 +247,7 @@ Use XLSX / SVG / PDF in Saved runs for native snapshots or in Repeatability afte
 ### O4 · Review processing logs and save project revisions
 
 Select a recording and choose Edit copy / import logs. Preview single-source PIPP 2.5.9 summaries, AutoStakkert 4 session files or single-file processing logs. Verify source names before applying. Conflicts preserve existing values. Log history stores paths, hashes and recognized fields. Configured percentages never set contributor counts. Edit project notes and JSON metadata, or replace links in a new sibling registry. Replacements invalidate ROI and old stack metadata. Review and validate the revision before analysis.
+
+### O5 · Check alignment and extend exploratory previews
+
+Quick Compare accepts matching uncompressed RGB8 files for display only. RGB16 remains mandatory for scores. An exploratory guard checks a 32 px neighborhood near detail against the first file over ±4 px. Ambiguous or shifted peaks, correlation below 0.7 or a mean ratio outside 0.8–1.25 suppress selection. These conservative heuristics require visual confirmation. Automatic registration was deferred because a local translation cannot establish common scale or geometry. No resampling enters measurements. Import, measurement and report generation use background work.
