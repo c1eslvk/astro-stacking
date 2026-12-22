@@ -133,6 +133,71 @@ def workbook(path: Path, sheets: dict) -> None:
             sheet.autofilter(0, 0, len(rows), len(keys) - 1)
 
 
+def metric_pages(pdf: PdfPages, title: str, rows: list[dict], identity: str) -> None:
+    """Keep each metric and its unit next to its source, including missing rows."""
+    keys = [
+        "object_id",
+        "session_id",
+        "recording_id",
+        "percentage",
+        "metric_id",
+        "unit",
+        "value",
+    ]
+    widths = [12, 19, 19, 9, 26, 15, 20]
+    for offset in range(0, len(rows), 16):
+        fig = Figure(figsize=(11.69, 8.27))
+        fig.text(0.05, 0.92, title, size=20, color="#10475B", weight="bold")
+        fig.text(
+            0.05,
+            0.87,
+            "Signed differences use the same recording’s 100% stack. Full identifiers and precision are in the workbook and snapshot.",
+            size=9,
+        )
+        grid = []
+        for r in rows[offset : offset + 16]:
+            cells = []
+            for key, width in zip(keys, widths):
+                value = r.get(key)
+                label = str(plain(value)) if value is not None else "unavailable"
+                if isinstance(value, float):
+                    label = f"{value:.10g}"
+                cells.append(label if len(label) <= width else label[: width - 1] + "…")
+            grid.append(cells)
+        ax = fig.add_axes((0.045, 0.08, 0.91, 0.75))
+        ax.axis("off")
+        height = (len(grid) + 1) / 17
+        table = ax.table(
+            cellText=grid,
+            colLabels=[
+                "Target",
+                "Session",
+                "Recording",
+                "%",
+                "Metric",
+                "Unit",
+                "Value",
+            ],
+            colWidths=[v / sum(widths) for v in widths],
+            cellLoc="left",
+            colLoc="left",
+            bbox=[0, 1 - height, 1, height],
+        )
+        table.auto_set_font_size(False)
+        table.set_fontsize(8)
+        for (i, _), cell in table.get_celld().items():
+            cell.set_edgecolor("white")
+            cell.set_facecolor(
+                "#10475B" if not i else "#E6F3F4" if i % 2 else "#F3F6F9"
+            )
+            cell.get_text().set_parse_math(False)
+            if not i:
+                cell.get_text().set_color("white")
+        fig.text(0.05, 0.035, identity[:85], size=8, parse_math=False)
+        fig.text(0.92, 0.035, str(pdf.get_pagecount() + 1), size=9)
+        pdf.savefig(fig)
+
+
 def text_pages(pdf: PdfPages, title: str, rows: list[dict], identity: str) -> None:
     lines = []
     for r in rows:
@@ -244,6 +309,15 @@ def bundle(
                 identity,
             )
             for title, rows in sheets.items():
+                if title in (
+                    "Sharpness",
+                    "Noise",
+                    "Local contrast",
+                    "Changes from 100",
+                    "Other metrics",
+                ):
+                    metric_pages(pdf, title, rows, identity)
+                    continue
                 if title not in ("Project", "Sensitivity"):
                     text_pages(
                         pdf,

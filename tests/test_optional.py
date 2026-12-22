@@ -165,3 +165,29 @@ def test_shift(tmp_path: Path) -> None:
     tifffile.imwrite(paths[1], np.roll(tifffile.imread(paths[0]), 2, axis=1))
     rows = measure(sources(paths), "jupiter", regions(), ["", ""])
     assert not select(rows, "jupiter", Strategy.SHARP, 5).winners
+
+
+@pytest.mark.gui
+def test_h3_export(tmp_path: Path) -> None:
+    pytest.importorskip("PySide6")
+    from threading import Event
+
+    from test_repeatability import included, planet_fixture
+
+    from astronomical_frame_selection.gui.repeatability import publish_tables
+    from astronomical_frame_selection.runs import run_profile
+
+    run = run_profile(
+        planet_fixture(tmp_path),
+        None,
+        tmp_path,
+        lambda _: None,
+        Event(),
+        profile="planetary",
+    )
+    plan = included(run / "run.json")
+    folder = publish_tables(plan, tmp_path)
+    assert (folder / "results.xlsx").is_file() and (folder / "report.pdf").is_file()
+    (run / "run.json").write_text("{}")
+    with pytest.raises(ValueError):
+        publish_tables(plan, tmp_path)

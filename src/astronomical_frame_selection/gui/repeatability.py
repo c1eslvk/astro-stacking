@@ -413,30 +413,19 @@ class Repeatability(QWidget):
         self.chart.fit()
 
     def bundle(self) -> None:
-        from ..reporting.bundle import bundle
 
         if not self.cohort or not self.tables:
             self.message.setText("Review results first.")
             return
         root = QFileDialog.getExistingDirectory(self, "New report under…")
         if root:
-            primary, trial = compute(self.cohort, self.plan)
-            sheets = {"H3 " + k: rows for k, rows in primary.items()}
-            if trial:
-                sheets["Sensitivity"] = [
-                    dict(table=k, **r) for k, rows in trial.items() for r in rows
-                ]
-            saved = dict(
-                run_id="H3.v1", plan=self.plan, primary=primary, sensitivity=trial
-            )
-            groups = sorted(self.cohort.groups)
+            try:
+                plan = self.current()
+            except ValueError as exc:
+                self.message.setText(str(exc))
+                return
             self.start(
-                lambda: bundle(
-                    Path(root),
-                    saved,
-                    h3=sheets,
-                    charts=(figure(primary, *g) for g in groups),
-                ),
+                lambda: publish_tables(plan, Path(root)),
                 lambda p: self.message.setText(f"Exported {p}"),
             )
 
@@ -453,3 +442,24 @@ class Repeatability(QWidget):
             lambda: export(plan, Path(root)),
             lambda p: self.message.setText(f"Exported {p}"),
         )
+
+
+def publish_tables(plan: dict, root: Path) -> Path:
+    from ..reporting.bundle import bundle
+
+    cohort = prepare(plan)
+    check_destination(plan, root.resolve())
+    primary, trial = compute(cohort, plan)
+    sheets = {"H3 " + k: rows for k, rows in primary.items()}
+    if trial:
+        sheets["Sensitivity"] = [
+            dict(table=k, **r) for k, rows in trial.items() for r in rows
+        ]
+    saved = dict(run_id="H3.v1", plan=plan, primary=primary, sensitivity=trial)
+    groups = sorted(cohort.groups)
+    return bundle(
+        Path(root),
+        saved,
+        h3=sheets,
+        charts=(figure(primary, *g) for g in groups),
+    )
