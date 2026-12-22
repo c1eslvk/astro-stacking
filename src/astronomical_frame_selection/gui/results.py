@@ -240,6 +240,10 @@ class Results(QWidget):
         self.copy.clicked.connect(self.copy_export)
         files.addWidget(self.artifacts, 1)
         files.addWidget(self.copy)
+        self.bundle_button = QPushButton("XLSX / SVG / PDF…")
+        self.bundle_button.setEnabled(False)
+        self.bundle_button.clicked.connect(self.bundle)
+        files.addWidget(self.bundle_button)
         layout.addLayout(files)
         self.tabs.setEnabled(False)
         self.copy.setEnabled(False)
@@ -415,6 +419,7 @@ class Results(QWidget):
         self.present(exports)
 
     def present(self, exports: list[str]) -> None:
+        self.bundle_button.setEnabled(bool(self.saved.get("tables")))
         self.recommendations.populate(
             from_history(self.study) if self.study else from_snapshot(self.saved)
         )
@@ -529,6 +534,16 @@ class Results(QWidget):
             scene.addText(str(error))
         scene.setSceneRect(scene.itemsBoundingRect())
         self.plot.fit()
+
+    def bundle(self) -> None:
+        from ..reporting.bundle import bundle
+
+        root = QFileDialog.getExistingDirectory(self, "New report under…")
+        if root:
+            try:
+                self.message.setText(f"Exported {bundle(Path(root), self.saved)}")
+            except Exception as exc:
+                self.message.setText(f"Report failed: {exc}")
 
     def copy_export(self) -> None:
         folder = QFileDialog.getExistingDirectory(

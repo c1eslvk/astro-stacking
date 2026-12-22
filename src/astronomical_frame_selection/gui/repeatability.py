@@ -78,6 +78,7 @@ class Repeatability(QWidget):
             ("Save plan…", self.save),
             ("Review results", self.calculate),
             ("Export report…", self.publish),
+            ("XLSX / SVG / PDF…", self.bundle),
         ):
             button = QPushButton(text)
             button.clicked.connect(action)
@@ -410,6 +411,34 @@ class Repeatability(QWidget):
         scene.addPixmap(pix)
         scene.setSceneRect(scene.itemsBoundingRect())
         self.chart.fit()
+
+    def bundle(self) -> None:
+        from ..reporting.bundle import bundle
+
+        if not self.cohort or not self.tables:
+            self.message.setText("Review results first.")
+            return
+        root = QFileDialog.getExistingDirectory(self, "New report under…")
+        if root:
+            primary, trial = compute(self.cohort, self.plan)
+            sheets = {"H3 " + k: rows for k, rows in primary.items()}
+            if trial:
+                sheets["Sensitivity"] = [
+                    dict(table=k, **r) for k, rows in trial.items() for r in rows
+                ]
+            saved = dict(
+                run_id="H3.v1", plan=self.plan, primary=primary, sensitivity=trial
+            )
+            groups = sorted(self.cohort.groups)
+            self.start(
+                lambda: bundle(
+                    Path(root),
+                    saved,
+                    h3=sheets,
+                    charts=(figure(primary, *g) for g in groups),
+                ),
+                lambda p: self.message.setText(f"Exported {p}"),
+            )
 
     def publish(self) -> None:
         root = QFileDialog.getExistingDirectory(self, "New report under…")

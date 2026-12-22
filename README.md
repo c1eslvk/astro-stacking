@@ -239,3 +239,7 @@ Drop two or more comparable TIFFs together. Confirm suggested percentages only a
 ### O2 · Guide ROI placement
 
 Draw a rough region on the left basis, choose its purpose and use Suggest selected ROI. Within ±4 pixels of its centered standard footprint the helper checks a two-pixel margin, illumination and variation across nine tiles. It uses only one image to avoid ranking by comparison results. It cannot recognize rings, limbs or lunar terrain reliably. Start inside the disk away from rings or on illuminated terrain, adjust the pending overlay and verify every variant manually.
+
+### O3 · Export saved evidence to XLSX, SVG and PDF
+
+Use XLSX / SVG / PDF in Saved runs for native snapshots or in Repeatability after review for a separate H3 bundle. Choose an external folder. The report uses saved scores, all A24 strategies with the default Balanced preference, and available hash-checked input pairs for illustration. Missing images do not prevent export. Use snapshot.json for full precision and provenance. The original D74 publication stays on its read-only path.

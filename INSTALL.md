@@ -56,3 +56,5 @@ Review validation findings even when the exit code is zero. Incomplete or unveri
 ## Compare observing nights
 
 Use **Repeatability** with saved run files. Follow [the review and export instructions](README.md#repeatability-h3) or run `& $afs repeatability --help` for CLI options. No further image measurements or packages are required.
+
+The GUI extra includes XlsxWriter for local report generation. Refresh an existing installation with `uv sync --locked --extra gui`.

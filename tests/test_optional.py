@@ -85,3 +85,30 @@ def test_assist(target: str) -> None:
     image[:] = 65535
     with pytest.raises(ValueError):
         propose(image, target, b, [])
+
+
+def test_report(tmp_path: Path) -> None:
+    pytest.importorskip("xlsxwriter")
+    from zipfile import ZipFile
+
+    from test_workflow import KEYS, PARETO, catalog, registry_fixture
+
+    from astronomical_frame_selection.reporting.bundle import bundle
+    from astronomical_frame_selection.runs import analyze_and_save, read_run
+
+    directory = analyze_and_save(
+        registry_fixture(tmp_path),
+        catalog(),
+        KEYS,
+        output_root=tmp_path / "runs",
+        recordings=["first"],
+        pareto=PARETO,
+    )
+    saved = read_run(directory)
+    out = bundle(tmp_path, saved)
+    with ZipFile(out / "results.xlsx") as z:
+        assert b"Recommendations" in z.read("xl/workbook.xml")
+    assert (out / "report.pdf").read_bytes().startswith(b"%PDF")
+    assert list(out.glob("*.svg"))
+    with pytest.raises(ValueError):
+        bundle(directory, saved)
