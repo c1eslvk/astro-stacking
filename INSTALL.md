@@ -58,3 +58,9 @@ Review validation findings even when the exit code is zero. Incomplete or unveri
 Use **Repeatability** with saved run files. Follow [the review and export instructions](README.md#repeatability-h3) or run `& $afs repeatability --help` for CLI options. No further image measurements or packages are required.
 
 The GUI extra includes XlsxWriter for local report generation. Refresh an existing installation with `uv sync --locked --extra gui`.
+
+## Portable Windows x64 · 0.2.0
+
+Extract the complete AFS-0.2.0-win64.zip to a writable data drive. Compare the output of `Get-FileHash .\AFS-0.2.0-win64.zip -Algorithm SHA256` with the adjacent .sha256 file. Open **Astronomical Frame Selection.exe** inside the extracted folder. Keep _internal beside the program. No separate Python or uv installation is required. Choose a separate folder for projects and results.
+
+To build locally on Windows x64 with Python 3.12 and uv, run `.\packaging-windows\build.ps1` from PowerShell in the repository. Prepare E:\PracaMagisterska first. The script uses a locked environment in build, caches in temp, and a fresh releases subdirectory. A synthetic self-check runs before compression. The program is unsigned. Dependency notices are in Dependencies.txt and licenses. No study data is included.

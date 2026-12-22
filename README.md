@@ -251,3 +251,7 @@ Select a recording and choose Edit copy / import logs. Preview single-source PIP
 ### O5 · Check alignment and extend exploratory previews
 
 Quick Compare accepts matching uncompressed RGB8 files for display only. RGB16 remains mandatory for scores. An exploratory guard checks a 32 px neighborhood near detail against the first file over ±4 px. Ambiguous or shifted peaks, correlation below 0.7 or a mean ratio outside 0.8–1.25 suppress selection. These conservative heuristics require visual confirmation. Automatic registration was deferred because a local translation cannot establish common scale or geometry. No resampling enters measurements. Import, measurement and report generation use background work.
+
+### O6 · Portable desktop
+
+See [Windows installation and rebuild](INSTALL.md#portable-windows-x64--020). The one-folder PyInstaller distribution includes Qt, plotting and workbook support. Keep the whole directory together. Source installs still provide the CLI.
