@@ -1,0 +1,70 @@
+from pathlib import Path
+
+import numpy as np
+import pytest
+import tifffile
+
+from astronomical_frame_selection.quick import (
+    Region,
+    RegionPurpose,
+    Strategy,
+    measure,
+    select,
+    sources,
+)
+
+
+def images(tmp_path: Path) -> list[Path]:
+    paths = [tmp_path / "żółć_AS_P005.tif", tmp_path / "unknown.tiff"]
+    for i, p in enumerate(paths):
+        tifffile.imwrite(
+            p,
+            np.random.default_rng(i).integers(
+                10000, 30000, (80, 80, 3), dtype=np.uint16
+            ),
+        )
+    return paths
+
+
+def regions(moon: bool = False) -> list[Region]:
+    return [
+        Region("d", RegionPurpose.DETAIL, 2, 2, *((32, 32) if moon else (14, 16))),
+        Region(
+            "n", RegionPurpose.ON_OBJECT_NOISE, 42, 42, *((16, 16) if moon else (8, 8))
+        ),
+    ]
+
+
+def test_quick(tmp_path: Path) -> None:
+    paths = images(tmp_path)
+    files = sources(paths)
+    assert [f.suggestion for f in files] == [5, None]
+    with pytest.raises(ValueError, match="Duplicate"):
+        sources(paths * 2)
+    rows = measure(files, "moon", regions(True), ["", ""])
+    assert "delta_S" not in rows[0]
+    assert not select(rows, "moon", Strategy.SHARP, 5).winners
+    rows = measure(files, "jupiter", regions(), ["5", "100"])
+    assert rows[1]["delta_S"] == 0
+    assert all(select(rows, "jupiter", s, 5).winners for s in Strategy)
+
+
+@pytest.mark.gui
+def test_desktop_quick(tmp_path: Path) -> None:
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+
+    from astronomical_frame_selection.gui.quick import Quick
+
+    app = QApplication.instance() or QApplication([])
+    q = Quick()
+    q.load(images(tmp_path))
+    q.editor.reset(regions())
+    q.confirm()
+    q.review.setChecked(True)
+    q.compare()
+    assert len(q.rows) == 2 and q.decision.winners
+    q.load(images(tmp_path), q.document())
+    assert not q.rows and not q.review.isChecked()
+    q.close()
+    app.processEvents()

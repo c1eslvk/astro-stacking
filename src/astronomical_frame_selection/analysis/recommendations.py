@@ -55,6 +55,15 @@ class Decision:
         )
 
 
+def on_front(p: Point, points: tuple[Point, ...]) -> bool:
+    return not any(
+        q.sharpness >= p.sharpness
+        and q.noise <= p.noise
+        and (q.sharpness > p.sharpness or q.noise < p.noise)
+        for q in points
+    )
+
+
 def valid_front(points: tuple[Point, ...]) -> bool:
     """Check stored membership without changing or repairing the front."""
     if not points or len({p.stack for p in points}) != len(points):
@@ -66,12 +75,7 @@ def valid_front(points: tuple[Point, ...]) -> bool:
     ):
         return False
     for p in points:
-        dominated = any(
-            q.sharpness >= p.sharpness
-            and q.noise <= p.noise
-            and (q.sharpness > p.sharpness or q.noise < p.noise)
-            for q in points
-        )
+        dominated = not on_front(p, points)
         if type(p.front) is not bool or p.front == dominated:
             return False
     return True

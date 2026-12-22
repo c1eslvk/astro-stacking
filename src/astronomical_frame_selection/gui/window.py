@@ -47,6 +47,7 @@ from .editor import Editor
 from .execution import RunPanel
 from .preview import Camera, Preview
 from .project import Form, ImportForm, RecordingForm, SessionForm
+from .quick import Quick
 from .repeatability import Repeatability
 from .results import Results
 
@@ -119,6 +120,8 @@ class ReviewWindow(QMainWindow):
         self.tabs.addTab(self.results, "Saved runs")
         self.repeatability = Repeatability()
         self.tabs.addTab(self.repeatability, "Repeatability")
+        self.quick = Quick()
+        self.tabs.addTab(self.quick, "Quick Compare")
         self.repeatability.busy.connect(self.set_h3_busy)
         self.tabs.currentChanged.connect(self.update_contrast)
         self.execution.busy.connect(self.set_busy)
