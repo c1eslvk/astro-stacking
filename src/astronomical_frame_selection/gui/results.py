@@ -409,6 +409,18 @@ class Results(QWidget):
         self.title.setText(title)
         self.message.clear()
         self.summary.setPlainText("\n".join(overview))
+        import hashlib
+
+        try:
+            current = hashlib.sha256(
+                Path(saved["registry_path"]).read_bytes()
+            ).hexdigest()
+            if current != saved["settings"]["registry"]["sha256"]:
+                self.message.setText(
+                    "Historical results · source registry changed since analysis."
+                )
+        except (OSError, ValueError, TypeError, KeyError):
+            self.message.setText("Historical results · current registry unavailable.")
         self.context.setPlainText(context)
         exports = [
             name

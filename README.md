@@ -243,3 +243,7 @@ Draw a rough region on the left basis, choose its purpose and use Suggest select
 ### O3 · Export saved evidence to XLSX, SVG and PDF
 
 Use XLSX / SVG / PDF in Saved runs for native snapshots or in Repeatability after review for a separate H3 bundle. Choose an external folder. The report uses saved scores, all A24 strategies with the default Balanced preference, and available hash-checked input pairs for illustration. Missing images do not prevent export. Use snapshot.json for full precision and provenance. The original D74 publication stays on its read-only path.
+
+### O4 · Review processing logs and save project revisions
+
+Select a recording and choose Edit copy / import logs. Preview single-source PIPP 2.5.9 summaries, AutoStakkert 4 session files or single-file processing logs. Verify source names before applying. Conflicts preserve existing values. Log history stores paths, hashes and recognized fields. Configured percentages never set contributor counts. Edit project notes and JSON metadata, or replace links in a new sibling registry. Replacements invalidate ROI and old stack metadata. Review and validate the revision before analysis.

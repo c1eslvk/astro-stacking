@@ -112,3 +112,35 @@ def test_report(tmp_path: Path) -> None:
     assert list(out.glob("*.svg"))
     with pytest.raises(ValueError):
         bundle(directory, saved)
+
+
+def test_revision(tmp_path: Path) -> None:
+    from test_workflow import registry_fixture
+
+    from astronomical_frame_selection.storage.registry import read_registry
+    from astronomical_frame_selection.storage.revision import parse_log, revision
+
+    log = tmp_path / "test.txt"
+    log.write_text(
+        "PIPP (v2.5.9) Logfile\nSummary:\nPIPP version: v2.5.9\n Total input frames: 22\n Total output frames: 20:\n"
+    )
+    assert parse_log(log)["fields"]["pipp_output_count"] == 20
+    log.write_text("<AutoStakkert>\n Frame count 20\n _stack_frames_percentage_1 25\n")
+    assert parse_log(log)["fields"] == {
+        "as_input_count": 20,
+        "as_configured_percentages": [25],
+    }
+    path = registry_fixture(tmp_path)
+    raw = path.read_bytes()
+    reg = read_registry(path)
+    rec = reg.objects[0].sessions[0].recordings[2]
+    edited = revision(
+        reg,
+        rec,
+        "new",
+        {"night": "test"},
+        {"iso": 300},
+        {0: tmp_path / "second-100.tif"},
+    )
+    assert edited.objects[0].sessions[0].recordings[2].roi is None
+    assert path.read_bytes() == raw and edited.study_metadata["project_notes"] == "new"

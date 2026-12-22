@@ -150,6 +150,9 @@ class ReviewWindow(QMainWindow):
             nav.addWidget(button)
         self.info_button.clicked.connect(self.details)
         nav.addWidget(self.info_button)
+        revise = QPushButton("Edit copy / import logs…")
+        revise.clicked.connect(self.revise)
+        nav.addWidget(revise)
         nav.addWidget(self.tree)
         center = QVBoxLayout(middle)
         tools = QHBoxLayout()
@@ -308,6 +311,23 @@ class ReviewWindow(QMainWindow):
                         self.tree.setCurrentItem(obj.child(obj.childCount() - 1))
                         break
         dialog.deleteLater()
+
+    def revise(self) -> None:
+        from .revision import Revision
+
+        if not self.record or self.dirty:
+            QMessageBox.warning(
+                self,
+                "Edit copy",
+                "Select a recording and save pending ROI changes first.",
+            )
+            return
+        dialog = Revision(self, self.registry, self.record)
+        if dialog.exec():
+            self.display_project(dialog.registry, self.record.id)
+            self.results.message.setText(
+                "Project revision opened. Previous results are historical. Validate the new copy."
+            )
 
     def details(self) -> None:
         if not self.record:

@@ -37,9 +37,17 @@ def patch_json(
             pos = token.search(text, end).start()
             index += 1
         else:
-            if key != "roi":
+            if key not in (
+                "roi",
+                "metadata",
+                "project_notes",
+                "selected_frame_count",
+                "missing_reason",
+            ):
                 raise ValueError("Recording no longer present")
-            return text[:pos].rstrip() + ', "roi": ' + json.dumps(payload) + text[pos:]
+            return (
+                text[:pos].rstrip() + f', "{key}": ' + json.dumps(payload) + text[pos:]
+            )
     _, end = decoder.raw_decode(text, start)
     if append is not None:
         if text[start] != "[":
