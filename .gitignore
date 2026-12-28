@@ -4,6 +4,8 @@
 !/.gitignore
 !/.python-version
 !/README.md
+!/GUIDE.md
+!/METRICS.md
 !/INSTALL.md
 !/pyproject.toml
 !/uv.lock
